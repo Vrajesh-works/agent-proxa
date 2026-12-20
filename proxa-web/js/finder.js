@@ -1,7 +1,5 @@
-// Proxa job finder. Pure JS (no DOM), shared by the web app, the extension and Node tests.
-// Sources: Greenhouse / Lever / Ashby company boards and the SimplifyJobs new-grad list (public JSON, CORS open),
-// and LinkedIn's public job search feed (HTML fragments, parsed with regex). Indeed and Google Jobs are read
-// in browser tabs by the extension (see background.js); their cards are normalized with normalize() below.
+// Proxa job finder. Pure JS (no DOM), shared by the web app and Node tests.
+// Sources: public Greenhouse, Lever and Ashby company boards (JSON, CORS open), and optionally the SimplifyJobs list.
 
 export const DEFAULTS = {
   keywords: 'software engineer',
@@ -13,7 +11,7 @@ export const DEFAULTS = {
   maxYears: 3,
   usOnly: true,
   skipDefense: true,
-  sources: { boards: true, simplify: true, linkedin: true, indeed: true, google: true },
+  sources: { boards: true, simplify: false },
   boards: 'greenhouse:airbnb, greenhouse:stripe, greenhouse:databricks, greenhouse:datadog, greenhouse:cloudflare, greenhouse:coinbase, greenhouse:discord, greenhouse:dropbox, greenhouse:figma, greenhouse:gitlab, greenhouse:instacart, greenhouse:lyft, greenhouse:pinterest, greenhouse:reddit, greenhouse:robinhood, greenhouse:twilio, greenhouse:verkada, greenhouse:rubrik, greenhouse:asana, greenhouse:brex, greenhouse:carta, greenhouse:chime, greenhouse:duolingo, greenhouse:elastic, greenhouse:mongodb, greenhouse:okta, greenhouse:squarespace, greenhouse:samsara, greenhouse:gusto, greenhouse:affirm, greenhouse:vercel, greenhouse:anthropic, greenhouse:scaleai, greenhouse:liftoff, greenhouse:flexport, greenhouse:fivetran, lever:wealthfront, lever:zoox, greenhouse:toast, greenhouse:klaviyo, greenhouse:doordashusa, greenhouse:nuro, greenhouse:mercury, greenhouse:pagerduty, greenhouse:zscaler, ashby:ramp, ashby:notion, ashby:openai, ashby:linear, ashby:sierra, ashby:benchling, ashby:plaid, ashby:webflow, ashby:vanta, ashby:posthog, ashby:secureframe, ashby:spruceid, ashby:parallel, ashby:cohere, ashby:snowflake, ashby:supabase',
 };
 
@@ -54,7 +52,7 @@ export function quickReject(j, o) {
   if (o.skipDefense && DEFENSE_RE.test(co)) return 'defense employer';
   if (o.usOnly && j.location && NON_US.test(j.location) && !US_HINT.test(j.location)) return 'outside US';
   if (o.hours && j.posted && Date.now() - j.posted > o.hours * 3600e3) return 'too old';
-  if (o.hours && !j.posted && j.source !== 'google') return 'no date';
+  if (o.hours && !j.posted) return 'no date';
   return '';
 }
 
@@ -131,54 +129,4 @@ export async function searchBoards(opts, progress = () => {}, f = (...a) => fetc
   for (const j of top) { const s = screen(j, o); if (s.drop) { drop(s.drop); continue; } j.flags = s.flags; out.push(j); }
   stats.kept = out.length;
   return { jobs: out, stats };
-}
-
-// ---------- LinkedIn public job feed ----------
-const decode = s => stripHtml(s).replace(/\s+/g, ' ').trim();
-export function parseLinkedInCards(html) {
-  const out = [];
-  for (const li of html.split(/<li[\s>]/).slice(1)) {
-    const id = (li.match(/urn:li:jobPosting:(\d+)/) || [])[1]; if (!id) continue;
-    const title = decode((li.match(/base-search-card__title[^>]*>([\s\S]*?)<\/h3>/) || [])[1] || '');
-    const company = decode((li.match(/base-search-card__subtitle[^>]*>([\s\S]*?)<\/h4>/) || [])[1] || '');
-    const location = decode((li.match(/job-search-card__location[^>]*>([\s\S]*?)<\/span>/) || [])[1] || '');
-    const dt = (li.match(/<time[^>]*datetime="([^"]+)"/) || [])[1];
-    const ago = decode((li.match(/<time[^>]*>([\s\S]*?)<\/time>/) || [])[1] || '');
-    out.push({ source: 'linkedin', id: `li:${id}`, nid: id, title, company, location, url: `https://www.linkedin.com/jobs/view/${id}/`, posted: agoToMs(ago) || (dt ? Date.parse(dt + 'T12:00:00') : 0) });
-  }
-  return out;
-}
-export function agoToMs(s) {
-  s = String(s || '').toLowerCase(); if (!s) return 0;
-  if (/just|today|now|new\b/.test(s)) return Date.now();
-  const m = s.match(/(\d+)\+?\s*(minute|min|hour|hr|day|week|month)/); if (!m) return 0;
-  const n = Number(m[1]); const u = { minute: 6e4, min: 6e4, hour: 36e5, hr: 36e5, day: 864e5, week: 6048e5, month: 2592e6 }[m[2]];
-  return Date.now() - n * u;
-}
-export async function searchLinkedIn(opts, pages = 3, progress = () => {}, f = (...a) => fetch(...a)) {
-  const o = makeOpts(opts); const all = []; const secs = Math.round((o.hours || 72) * 3600);
-  for (let p = 0; p < pages; p++) {
-    progress(`LinkedIn page ${p + 1} of ${pages}`);
-    const url = `https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search?keywords=${encodeURIComponent(o.keywords)}&location=${encodeURIComponent(o.location)}&f_TPR=r${secs}&sortBy=DD&start=${p * 10}`;
-    let r = await f(url);
-    if (r.status === 429) { progress('LinkedIn asked to slow down, waiting'); await new Promise(res => setTimeout(res, 6000)); r = await f(url); }
-    if (r.status === 429) { if (all.length) break; throw new Error('LinkedIn is rate limiting right now. Try again in a few minutes.'); }
-    if (!r.ok) break;
-    const cards = parseLinkedInCards(await r.text()); if (!cards.length) break; all.push(...cards);
-    await new Promise(res => setTimeout(res, 1200 + Math.random() * 800));
-  }
-  return all;
-}
-export async function linkedInDetail(id, f = (...a) => fetch(...a)) {
-  const r = await f(`https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/${id}`); if (!r.ok) throw new Error(`LinkedIn ${r.status}`);
-  const h = await r.text();
-  const m = h.match(/show-more-less-html__markup[^>]*>([\s\S]*?)<\/div>/);
-  return m ? stripHtml(m[1]) : '';
-}
-
-// Filter + screen jobs from any platform (cards already normalized). Descriptions are read later, when added.
-export function filterPlatform(jobs, opts) {
-  const o = makeOpts(opts); const stats = { seen: jobs.length, kept: 0, dropped: {} }; const out = [];
-  for (const j of dedupe(jobs)) { const r = quickReject(j, o); if (r) { stats.dropped[r] = (stats.dropped[r] || 0) + 1; continue; } const s = screen(j, o); if (s.drop) { stats.dropped[s.drop] = (stats.dropped[s.drop] || 0) + 1; continue; } j.flags = s.flags; out.push(j); }
-  stats.kept = out.length; return { jobs: out, stats };
 }

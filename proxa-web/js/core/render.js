@@ -24,6 +24,6 @@ export function renderResume(master, t) {
 
 // Full printable page. No scripts: printing is done by the app's own window, never by this document.
 export function printable(html, title) {
-  const css = 'body{font:10.5pt/1.35 Georgia,serif;margin:.5in;color:#000}h1{font-size:19pt;margin:0;text-align:center}.contact{text-align:center;margin:2px 0 8px;font-size:9.5pt}h2{font-size:11pt;border-bottom:1px solid #000;margin:10px 0 4px;text-transform:uppercase}h3{font-size:10.5pt;margin:6px 0 0;display:flex;gap:8px}h3 .r{margin-left:auto;font-weight:400}h3 .s{font-weight:400;font-style:italic}ul{margin:2px 0 4px 18px;padding:0}li{margin:0 0 2px}p{margin:2px 0}@page{margin:0}';
+  const css = 'body{font:10.5pt/1.35 Georgia,serif;margin:.5in;color:#000}h1{font-size:19pt;margin:0;text-align:center}.contact{text-align:center;margin:2px 0 8px;font-size:9.5pt}h2{font-size:11pt;border-bottom:1px solid #000;margin:10px 0 4px;text-transform:uppercase}h3{font-size:10.5pt;margin:6px 0 0;display:flex;gap:8px}h3 .r{margin-left:auto;font-weight:400;white-space:nowrap}h3 .s{font-weight:400;font-style:italic}@media(max-width:560px){h3{display:block}h3 .r{display:block;margin:0;white-space:normal}}ul{margin:2px 0 4px 18px;padding:0}li{margin:0 0 2px}p{margin:2px 0}@page{margin:0}';
   return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>${css}</style></head><body>${html}</body></html>`;
 }

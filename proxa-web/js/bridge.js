@@ -17,9 +17,3 @@ export async function detect() {
   try { await call('here', {}, 1000); } catch { return null; }   // no extension: answer fast
   try { return await call('ping', {}, 10000); } catch { return null; }
 }
-const listeners = {};
-window.addEventListener('message', e => {
-  if (e.source !== window || e.data?.proxa !== 'ext-event' || !e.data.data) return;
-  for (const f of listeners[e.data.name] || []) try { f(e.data.data); } catch (err) { console.error(err); }
-});
-export function on(name, fn) { (listeners[name] ||= []).push(fn); }
