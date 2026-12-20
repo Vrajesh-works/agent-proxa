@@ -4,7 +4,7 @@ PASS handoff staged without a form address
 PASS handoff carries the profile answers
 PASS handoff carries the master and the job for drafting
 PASS handoff carries the banned words
-panel card: Software Engineer, New Grad Acme · Approval valid until Dec 21, 6:57 PM Will fill: Alex Rivera · alex.rivera@example.com · (555) 010-0142 · Boston, MA · https://github.com/alexrivera-demo · 2 roles, 2 schools · 0 kept answers Fill this tab Draft answers View resume
+panel card: Software Engineer, New Grad Acme · Approval valid until Dec 21, 6:59 PM Will fill: Alex Rivera · alex.rivera@example.com · (555) 010-0142 · Boston, MA · https://github.com/alexrivera-demo · 2 roles, 2 schools · 0 kept answers Fill this tab Draft answers View resume
 PASS two open questions found on the page
 PASS the passing draft passes the check
 PASS the flagged draft names the invented number and tool
