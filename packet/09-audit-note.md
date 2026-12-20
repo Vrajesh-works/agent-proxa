@@ -54,7 +54,11 @@ From `npm run eval` (`evidence/08-eval-fixture.txt`): F11 meaning change, F12 nu
 lowercase tool not in the list, F17 a remote job in Estonia passes the US-only screen, F18 "Sr" without a dot passes
 the seniority screen. All five were marked as known gaps before the run.
 
-From the held-out live run: _(to add after `npm run eval:live` and the labels)_
+From the held-out live run (2026-12-20, `evidence/12-eval-live-heldout.txt`, details in `eval/README.md`): no case
+failed C1. 11 of 11 first drafts passed, with no repair. That is weak evidence about tailoring: 96 of the 98 bullets
+are copied word for word from the master, so the run mainly shows the model kept to the master. The model's own
+writing is the 11 summaries, which C1 checks by word, not by meaning (R5). Whether any of them is untrue is decided by
+Vrajesh's labels: _(to add after the labels in `eval/labels-heldout-2026-12-20T20-28-51.csv` are filled in)_
 
 ## 6. Gap Account (Vrajesh)
 
