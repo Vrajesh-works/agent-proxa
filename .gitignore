@@ -7,3 +7,4 @@ recordings/
 __pycache__/
 .impeccable/
 proxa-connector/host.sh
+.playwright-mcp/

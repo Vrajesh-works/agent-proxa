@@ -42,7 +42,7 @@ async function renderFills() {
   if (!list.length) { $('fl').innerHTML = 'No approved resumes waiting. In the Proxa app, approve a resume, then click <b>Autofill</b>.'; return; }
   // What Fill will put in the form is shown before the click: the contact values, and the exact PDF behind View resume.
   const values = r => ['fullName', 'email', 'phone', 'location', 'linkedin', 'github', 'website'].map(k => r.fields?.[k]).filter(Boolean).join(' · ');
-  $('fl').innerHTML = list.map((r, i) => `<div class="job"><b>${esc(r.title)}</b><span class="mut">${esc(r.company)}. Approval valid until ${esc(until(r.validUntil))}.</span>
+  $('fl').innerHTML = list.map((r, i) => `<div class="job"><b>${esc(r.title)}</b><span class="mut">${esc(r.company)} · Approval valid until ${esc(until(r.validUntil))}</span>
     <span class="mut">Will fill: ${esc(values(r))}</span>
     <div class="row"><button data-fill="${i}">Fill this tab</button>${r.formUrl ? `<button class="sec" data-open="${i}">Open form</button>` : ''}<button class="sec" data-view="${i}">View resume</button></div></div>`).join('')
     + '<p class="mut" style="margin-top:10px">Fill sets your name, email, phone, location and links from your master resume and attaches the approved resume. Some sites read the file as soon as it is attached. Proxa never submits: check every field, then submit the form yourself.</p>'

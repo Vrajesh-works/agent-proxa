@@ -1,37 +1,25 @@
-<!doctype html><html><head><meta charset="utf-8"><title>Proxa</title>
-<style>
-@import url('https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap');
-:root{--bg:#131312;--surface:#1a1a18;--subtle:#232321;--border:#2f2d29;--text:#f3f1eb;--text-2:#c7c3b9;--text-3:#9c978b;--accent:#ee5a3b;--accent-bg:#3a1a12;--good:#6ed08a;--bad:#f28b82}
-body{font:13.5px/1.5 "Instrument Sans","Segoe UI",system-ui,sans-serif;margin:0;padding:18px;background:var(--bg);color:var(--text)}
-.top{display:flex;align-items:center;gap:10px;margin-bottom:4px}.mark{width:28px;height:28px;border-radius:8px;background:var(--accent);display:grid;place-items:center;font-weight:700;color:#fff}
-h1{font-size:17px;margin:0;letter-spacing:-.01em}h2{font-size:14px;margin:0 0 4px;letter-spacing:-.01em}
-.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px;margin:12px 0;cursor:pointer;transition:border-color .15s}.card.on{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-bg)}
-input,select{width:100%;box-sizing:border-box;padding:9px 11px;border-radius:9px;border:1px solid var(--border);background:var(--subtle);color:inherit;margin:6px 0;font:inherit}
-input:focus,select:focus{outline:0;border-color:var(--accent)}
-button{height:34px;padding:0 14px;border-radius:9px;border:0;background:#c9432a;color:#fff;font:600 13px inherit;font-family:inherit;cursor:pointer;margin-top:6px}button.sec{background:var(--subtle);color:var(--text);border:1px solid var(--border)}
-p,.mut{color:var(--text-2);margin:4px 0}.mut{color:var(--text-3);font-size:12.5px}label.mut{display:block;margin-top:10px;font-weight:600}
-a{color:#ff7a5c}.ok{color:var(--good);font-weight:600}.bad{color:var(--bad);font-weight:600}code{background:var(--subtle);padding:1px 5px;border-radius:4px;font-size:12px}
-.open{display:flex;align-items:center;justify-content:center;height:38px;border-radius:9px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-weight:600;text-decoration:none;margin-top:16px}
-.box{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px;margin:12px 0}
-.job{padding:10px 0;border-top:1px solid var(--border)}.job:first-child{border-top:0;padding-top:4px}.job b{display:block;color:var(--text);font-size:13.5px}.job .mut{display:block;margin:1px 0 8px}.job .row{display:flex;gap:8px;flex-wrap:wrap}
-#fill-st:not(:empty){margin-top:10px;padding:9px 11px;border-radius:9px;background:var(--subtle);color:var(--text)}
-button:disabled{opacity:.55;cursor:not-allowed}
-</style></head>
-<body><div class="top"><span class="mark">P</span><h1>Proxa</h1></div>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Proxa</title>
+<link rel="preload" href="fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="sidepanel.css"></head>
+<body>
+<header class="top"><svg role="img" aria-label="Proxa" class="mk lockup " viewBox="0 65 864.28 183"><g transform="translate(-32.81 -10) scale(1.1719)"><path class="ring" d="M110.88 66.85A64 64 0 1 0 110.88 189.15A76 76 0 0 1 95.41 173.87A46 46 0 1 1 95.41 82.13A76 76 0 0 1 110.88 66.85Z"/><circle class="disc" cx="156" cy="128" r="64"/></g><path class="wm" transform="translate(277 0)" d="M0 80H24V248H0ZM0 140.0A60 60 0 1 1 120 140.0A60 60 0 1 1 0 140.0ZM24 140.0A36 36 0 1 0 96 140.0A36 36 0 1 0 24 140.0ZM140 80H164V200H140ZM140 140.0A60 60 0 0 1 200 80V104A36 36 0 0 0 164 140.0ZM218 140.0A60 60 0 1 1 338 140.0A60 60 0 1 1 218 140.0ZM242 140.0A36 36 0 1 0 314 140.0A36 36 0 1 0 242 140.0ZM352 80H384L453.28 200H421.28ZM421.28 80H453.28L384 200H352ZM467.28 140.0A60 60 0 1 1 587.28 140.0A60 60 0 1 1 467.28 140.0ZM491.28 140.0A36 36 0 1 0 563.28 140.0A36 36 0 1 0 491.28 140.0ZM563.28 80H587.28V200H563.28Z"/></svg><span class="tag">Never submits</span></header>
 
-<div class="box" id="fill"><h2>Autofill</h2><div id="fl" class="mut">Loading...</div><div id="fill-st" role="status"></div></div>
+<p class="k">Autofill</p>
+<section class="box" id="fill" aria-labelledby="fill-h"><h2 id="fill-h"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.5"><path stroke-linejoin="round" d="M8.5 18.5L8.5 13.5M10.5 15.375L8.5 13.5L6.5 15.375"/><path d="M13 2.2627V5.0003C13 7.35732 13 8.53583 13.7322 9.26806C14.4645 10.0003 15.643 10.0003 18 10.0003H21.58"/><path stroke-linejoin="round" d="M3.17139 3.17157C4.34296 2 6.23851 2 10.0296 2C11.5546 2 12.3173 2.00011 13.0093 2.26562C13.7012 2.53114 14.2651 3.03857 15.3929 4.05365L19.3516 7.61621C20.6558 8.78998 21.3078 9.3774 21.6538 10.1543C21.9998 10.9312 22 11.8079 22 13.5625V14C22 17.7712 22 19.6566 20.8284 20.8281C19.6569 21.9997 17.7712 22 14 22L9.9969 21.9997C6.22761 21.9997 4.34284 21.9997 3.17157 20.8284C2 19.6569 2 17.7712 2 14V9.9982C2 6.22817 2 4.34296 3.17139 3.17157Z"/></g></svg>Approved resumes</h2><div id="fl" class="mut">Loading...</div><div id="fill-st" role="status"></div></section>
 
-<p class="mut" style="margin-top:18px">Choose how Proxa talks to Claude.</p>
+<p class="k">Connection</p>
+<p class="mut">Choose how Proxa talks to Claude.</p>
 
-<div class="card" id="c-cc"><h2>Use my Claude plan (Claude Code)</h2>
-<p>Uses your own Claude Code sign-in on this computer. No API key. Sign-in happens on Anthropic's page, Proxa never sees it.</p>
-<div id="cc-st" class="mut">Checking...</div>
-<label class="mut">Model</label><select id="ccm"><option value="sonnet">Sonnet (recommended)</option><option value="opus">Opus</option><option value="haiku">Haiku (fastest)</option></select>
-<div id="cc-act"></div></div>
+<section class="card" id="c-cc" aria-labelledby="cc-h"><div class="head"><span class="pick" aria-hidden="true"></span><h2 id="cc-h">Use my Claude plan</h2><span class="now">In use</span></div>
+<p>Through Claude Code on this computer. No API key. You sign in on Anthropic's page; Proxa never sees it.</p>
+<div id="cc-st" class="mut" role="status">Checking...</div>
+<div id="cc-act"></div>
+<label class="mut" for="ccm">Model</label><select id="ccm"><option value="sonnet">Sonnet (recommended)</option><option value="opus">Opus</option><option value="haiku">Haiku (fastest)</option></select></section>
 
-<div class="card" id="c-key"><h2>Use an API key</h2><p>Pay as you go through the Anthropic Console. Stored only in this extension.</p>
-<input id="k" type="password" placeholder="sk-ant-..."><button id="s">Save key</button><div id="key-st" class="mut"></div></div>
+<section class="card" id="c-key" aria-labelledby="key-h"><div class="head"><span class="pick" aria-hidden="true"></span><h2 id="key-h">Use an API key</h2><span class="now">In use</span></div>
+<p>Pay as you go through the Anthropic Console. Stored only in this extension.</p>
+<input id="k" type="password" placeholder="sk-ant-..." aria-label="Anthropic API key" autocomplete="off" spellcheck="false"><button id="s">Save key</button><div id="key-st" class="mut" role="status"></div></section>
 
-<a class="open" id="o" href="https://proxafor.me/app/" target="_blank">Open the Proxa app</a>
+<a class="open" id="o" href="https://proxafor.me/app/" target="_blank" rel="noopener">Open the Proxa app<svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M6 18L18 6M18 15V6H9"/></svg></a>
+<p class="fine">Proxa fills forms only when you click Fill. You press Submit.</p>
 <script src="fill.js"></script><script src="sidepanel.js"></script></body></html>
-

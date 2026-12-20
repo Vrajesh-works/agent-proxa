@@ -15,6 +15,7 @@ Drafted by Claude (Opus 5.5) on 2026-12-20; Vrajesh checks it against what they 
 | Packet documents 01 to 08, README, this file, `eval/README.md`, `controlled-failure/PREDICTION.md` (draft) | Drafted by Claude, each marked as such; Vrajesh reviews and edits |
 | FRICTIONAL.md, SIGNOFF.md, the audit judgments and predictions, STRANGER-RUN.md, the transfer decision, the gate decisions, the human labels, the demo narration | Vrajesh, in their own words |
 | E2E screenshots (`evidence/e2e/`) and the autofill extension check (`evidence/11-autofill-e2e.txt`) | Taken by Claude driving Playwright, 2026-12-20 |
+| Visual redesign of the landing page, app and extension side panel on Vrajesh's brand (`proxa-web/index.html`, `css/landing.css`, `js/landing.js`, `css/style.css`, `proxa-extension/sidepanel.*`), and the landing screenshots in `proxa-web/media/` (demo account, taken with Playwright) | Claude (Opus 5.5), 2026-12-20, from Vrajesh's brand kit and instruction |
 
 ## Third-party code and assets
 
@@ -22,8 +23,11 @@ Drafted by Claude (Opus 5.5) on 2026-12-20; Vrajesh checks it against what they 
 |---|---|---|
 | pdf.js 4.10.38 (Mozilla), vendored unmodified | `proxa-web/vendor/pdfjs-4.10.38/` (with `LICENSE` and `SHA256SUMS`) | Apache-2.0 |
 | Google Identity Services (Sign in with Google), loaded at runtime | `https://accounts.google.com/gsi/client` | Google APIs Terms of Service |
-| Instrument Sans font, loaded at runtime from Google Fonts | `proxa-web/css/style.css` | SIL Open Font License 1.1 |
-| Icons: inline SVG in a Lucide-like stroke style, carried over from the baseline | `proxa-web/js/icons.js` | Origin not recorded in this repo; Lucide itself is ISC-licensed |
+| Inter and Inter Display (Rasmus Andersson), self-hosted, subset to Latin with fontTools | `proxa-web/fonts/`, `proxa-extension/fonts/` (with `OFL.txt`) | SIL Open Font License 1.1 |
+| Solar icon set (linear style) by 480 Design, fetched from the Iconify API and inlined | `proxa-web/js/icons.js` (each icon names its Solar source) | CC BY 4.0, credited in the landing page footer |
+| GSAP 3.15.1 and ScrollTrigger (GreenSock), vendored unmodified | `proxa-web/vendor/gsap-3.15.1/` (with `LICENSE.txt` and `SHA256SUMS`) | GSAP Standard "no charge" license |
+| Lenis 1.3.32 (darkroom.engineering), vendored unmodified | `proxa-web/vendor/lenis-1.3.32/` (with `LICENSE` and `SHA256SUMS`) | MIT |
+| The Proxa brand: Stand-in mark, wordmark, colours, favicons and app icon | `proxa-web/brand/`, `proxa-web/js/brand.js`, `proxa-extension/icons/` | Vrajesh's own brand kit (kept outside this repo); exported files copied unmodified, the extension icons rendered from the kit's app icon |
 | Claude (Anthropic), used at runtime through the user's own Claude Code | `proxa-connector/host.js` | Anthropic's terms for the user's plan |
 
 ## Data

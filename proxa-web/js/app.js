@@ -3,7 +3,8 @@
 // human decision bound to the exact HTML shown (core/gate.js); Download works only while that approval is valid.
 import * as db from './db.js';
 import { connection, ask } from './claude.js';
-import { icon } from './icons.js';
+import { icon, hydrateIcons } from './icons.js';
+import { symbol, lockup } from './brand.js';
 import * as auth from './auth.js';
 import { GOOGLE_CLIENT_ID } from './config.js';
 import { extractText } from './upload.js';
@@ -24,12 +25,10 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const view = $('#view');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-const hue = s => [...String(s)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7);
-const logoSq = name => `<div class="logo-sq" style="background:hsl(${hue(name)} 45% 46%)">${esc(String(name || '?').trim().slice(0, 1).toUpperCase())}</div>`;
+const logoSq = name => `<div class="logo-sq" aria-hidden="true">${esc(String(name || '?').trim().slice(0, 1).toUpperCase())}</div>`;
 const ago = t => { const d = (Date.now() - t) / 1000; return d < 60 ? 'just now' : d < 3600 ? `${Math.floor(d / 60)}m ago` : d < 86400 ? `${Math.floor(d / 3600)}h ago` : d < 604800 ? `${Math.floor(d / 86400)}d ago` : new Date(t).toLocaleDateString(); };
 const when = t => new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 const first = n => String(n || '').trim().split(/\s+/)[0];
-const initials = n => String(n || '?').trim().split(/\s+/).map(x => x[0]).slice(0, 2).join('').toUpperCase();
 // Only http(s) links ever become an href (security review S5).
 const safeUrl = u => { try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch { return ''; } };
 
@@ -91,7 +90,7 @@ async function home() {
   ];
   const waiting = jobs.filter(j => statusOf(j) === 'ready').slice(0, 6);
   view.innerHTML = `<div class="fade"><div class="head"><div><h1>Hi, ${esc(first(u.name))}</h1><p class="lead">Proxa finds jobs that match your criteria and writes a resume for each one from your master resume. Nothing is used until you approve it.</p></div>
-    <a class="btn pri" href="#/run">${icon('sparkles')}Find and tailor</a></div>
+    <a class="btn pri" href="#/run">${icon('run')}Find and tailor</a></div>
   <div class="stats">${[['To review', n('ready'), 'file', 'wait'], ['Approved', n('approve'), 'check', 'good'], ['Check failed', n('check-failed'), 'alert', 'bad'], ['Skipped', n('skipped'), 'x', 'info']]
     .map(([k, v, i, c]) => `<div class="card stat"><div class="k"><span class="ib" style="background:var(--${c}-bg);color:var(--${c})">${icon(i)}</span>${k}</div><div class="v">${v}</div></div>`).join('')}</div>
   <div class="grid-2">
@@ -110,7 +109,7 @@ async function jobs() {
   const shown = jobsFilter === 'all' ? all : all.filter(j => statusOf(j) === jobsFilter);
   view.innerHTML = `<div class="fade"><div class="head"><div><h1>Jobs</h1><p class="lead">Every job the loop saved. Open one to see its resume, where each line came from, and to decide.</p></div></div>
   <div class="toolbar"><div class="seg" role="tablist">${F.map(([k, t]) => `<button data-f="${k}" class="${k === jobsFilter ? 'on' : ''}">${t} <span class="muted">${k === 'all' ? all.length : all.filter(j => statusOf(j) === k).length}</span></button>`).join('')}</div></div>
-  <div class="card">${shown.length ? `<div style="padding-top:6px">${shown.map(jrow).join('')}</div>` : empty('briefcase', 'No jobs here', all.length ? 'Try another filter.' : 'Run Find and tailor to fill this list.', all.length ? '' : `<a class="btn pri" href="#/run">${icon('sparkles')}Find and tailor</a>`)}</div></div>`;
+  <div class="card">${shown.length ? `<div style="padding-top:6px">${shown.map(jrow).join('')}</div>` : empty('briefcase', 'No jobs here', all.length ? 'Try another filter.' : 'Run Find and tailor to fill this list.', all.length ? '' : `<a class="btn pri" href="#/run">${icon('run')}Find and tailor</a>`)}</div></div>`;
   $$('[data-f]').forEach(b => b.onclick = () => { jobsFilter = b.dataset.f; jobs(); });
 }
 
@@ -147,7 +146,7 @@ async function jobPage(id) {
       </div>
       <div class="flex wrapf" style="margin-top:10px">
         <button class="btn grow" id="d-pdf" ${valid ? '' : 'disabled'} title="${valid ? 'Save this resume as a PDF file' : 'Approve first'}">${icon('download')}Download PDF</button>
-        <button class="btn grow" id="d-fill" ${valid && conn.extension && form ? '' : 'disabled'} title="${!valid ? 'Approve first' : !form ? 'Autofill works on Greenhouse, Lever and Ashby forms' : conn.extension ? 'Send to the Proxa extension and open the application form' : 'Install the Proxa extension to autofill'}">${icon('sparkles')}Autofill</button>
+        <button class="btn grow" id="d-fill" ${valid && conn.extension && form ? '' : 'disabled'} title="${!valid ? 'Approve first' : !form ? 'Autofill works on Greenhouse, Lever and Ashby forms' : conn.extension ? 'Send to the Proxa extension and open the application form' : 'Install the Proxa extension to autofill'}">${icon('autofill')}Autofill</button>
       </div>
       ${valid ? `<p class="hint" style="margin-top:10px">Autofill opens the application form. Click <b>Fill</b> in the Proxa side panel: it fills your contact details from your master and attaches this resume. Proxa never submits. You check the form and submit it yourself.</p>` : ''}
       <p class="hint" style="margin-top:10px">An approval is bound by SHA-256 to this exact resume, your master resume and this job posting. A change to any of them, or 24 hours, voids it.</p>
@@ -287,7 +286,7 @@ function drawRun() {
   const color = { good: 'var(--good)', bad: 'var(--bad)', warn: 'var(--wait)', muted: 'var(--text-3)', strong: 'var(--text)' };
   box.innerHTML = run.lines.map(l => `<div style="padding:3px 0;color:${color[l.kind] || 'var(--text-2)'};${l.kind === 'strong' ? 'font-weight:600' : ''}">${esc(l.t)}</div>`).join('') + (run.running ? '<div class="flex" style="padding-top:6px;color:var(--accent)"><span class="spin"></span>Working</div>' : '');
   box.scrollTop = box.scrollHeight;
-  const b = $('#go'); if (b) { b.disabled = run.running; b.innerHTML = run.running ? '<span class="spin"></span>Running' : `${icon('sparkles')}Find and tailor`; }
+  const b = $('#go'); if (b) { b.disabled = run.running; b.innerHTML = run.running ? '<span class="spin"></span>Running' : `${icon('run')}Find and tailor`; }
 }
 async function saveCriteriaForm() {
   const f = $('#critform'); if (!f) return;
@@ -300,7 +299,7 @@ async function runPage() {
   const master = await getMaster(), c = await getCriteria(), b = await getBudget(), runs = await db.kvGet('runs', []);
   const field = (id, label, val, hint = '', type = 'text') => `<div><label class="f" for="${id}">${label}</label><input id="${id}" type="${type}" value="${esc(val)}" ${type === 'number' ? 'min="0"' : ''}>${hint ? `<div class="hint">${hint}</div>` : ''}</div>`;
   view.innerHTML = `<div class="fade"><div class="head"><div><h1>Find and tailor</h1><p class="lead">Proxa reads public job boards, keeps the jobs that match your criteria and your skills, and writes a resume for each one. It stops at your limits. It never applies, emails or posts anything.</p></div>
-    <button class="btn pri" id="go" ${master ? '' : 'disabled'}>${icon('sparkles')}Find and tailor</button></div>
+    <button class="btn pri" id="go" ${master ? '' : 'disabled'}>${icon('run')}Find and tailor</button></div>
   ${master ? '' : `<div class="banner warn">${icon('alert')}<div class="grow">Confirm your master resume first. Every tailored resume is built only from it.</div><a class="btn sm" href="#/master">Master resume</a></div>`}
   <div class="grid-2">
     <form class="card" id="critform" autocomplete="off"><div class="card-h"><h3>The jobs you are looking for</h3><button class="btn sm ghost" type="button" id="c-reset">${icon('refresh')}Defaults</button></div><div class="card-b" style="padding-top:0">
@@ -354,7 +353,7 @@ async function master() {
     <p class="t2" style="font-size:13px;margin-bottom:12px">PDF, DOCX or TXT. The file is read in this browser and not stored; Proxa keeps only its text. Claude copies the facts into a structured master, then you check it.</p>
     <input type="file" id="m-file" accept=".pdf,.docx,.txt,.md,application/pdf,text/plain" aria-label="Resume file">
     <label class="f" for="m-text">Or paste the text</label><textarea id="m-text" rows="8" placeholder="Paste your resume here"></textarea>
-    <div class="flex wrapf" style="margin-top:14px"><button class="btn pri" id="m-read">${icon('sparkles')}Read my resume</button><button class="btn ghost" id="m-sample">Paste the sample resume</button><a class="btn ghost" href="../sample/alex-rivera-resume.pdf" download>${icon('download')}Sample PDF</a><span id="m-status" class="muted" style="font-size:12.5px"></span></div>
+    <div class="flex wrapf" style="margin-top:14px"><button class="btn pri" id="m-read">${icon('read')}Read my resume</button><button class="btn ghost" id="m-sample">Paste the sample resume</button><a class="btn ghost" href="../sample/alex-rivera-resume.pdf" download>${icon('download')}Sample PDF</a><span id="m-status" class="muted" style="font-size:12.5px"></span></div>
   </div></div></div>`;
   $('#m-new') && ($('#m-new').onclick = () => { $('#uploader').hidden = false; $('#uploader').scrollIntoView({ behavior: 'smooth' }); });
   $('#m-edit') && ($('#m-edit').onclick = async () => { await db.kvSet('draft', { master: saved.master, text: saved.text, fileName: saved.fileName, at: Date.now(), edit: true }); master(); });
@@ -371,7 +370,7 @@ async function master() {
       if (!parsed) throw new Error('Claude did not return a resume. Try again.');
       await db.kvSet('draft', { master: normalizeMaster(parsed), text, fileName: file?.name || '', at: Date.now() });
       master();
-    } catch (e) { toast(e.message, 'err'); status.textContent = ''; btn.disabled = false; btn.innerHTML = `${icon('sparkles')}Read my resume`; }
+    } catch (e) { toast(e.message, 'err'); status.textContent = ''; btn.disabled = false; btn.innerHTML = `${icon('read')}Read my resume`; }
   };
 }
 function masterView(saved) {
@@ -483,16 +482,17 @@ async function seedDemo() {
 function showAuth() {
   $('.menu')?.remove(); $('.app').hidden = true; const box = $('#auth'); box.hidden = false; document.title = 'Sign in · Proxa';
   box.innerHTML = `<div class="auth">
-  <aside class="auth-art"><a class="brand" href="../" style="padding:0"><span class="mark">P</span><span class="bt"><b>Proxa</b><span>Job search copilot</span></span></a>
-    <h2>Every application gets a resume <em>written for it</em>.</h2>
+  <aside class="auth-art"><a class="brand" href="../" aria-label="Proxa home">${lockup()}</a>${symbol('big')}
+    <h2>A resume for every job. Built only from yours.</h2>
     <ul><li>${icon('check')}Upload your resume once. It becomes your master</li><li>${icon('check')}Proxa finds jobs that match your criteria and tailors a resume for each</li><li>${icon('check')}Every line is checked against your master. You approve each one</li></ul>
     <div class="foot">${icon('lock')}There is no Proxa server. Your data stays in this browser.</div></aside>
   <div class="auth-main"><div class="auth-card fade">
+    <a class="brand m-brand" href="../" aria-label="Proxa home">${lockup()}</a>
     <h1>Sign in to Proxa</h1><p class="sub">Use your Google account, or look around with the demo account.</p>
     <div id="g-btn" style="min-height:44px;display:flex;justify-content:center"></div>
     <div class="err" id="a-err" role="alert"></div>
     <div class="or">or</div>
-    <button class="btn block" id="a-demo">${icon('sparkles')}Try the demo account</button>
+    <button class="btn block" id="a-demo">${icon('demo')}Try the demo account</button>
     <p class="hint" style="margin-top:10px;text-align:center">The demo uses a fictional resume and the Replay model, so it works without Claude.</p>
     <p class="hint" style="margin-top:22px">Google tells Proxa your name, email and picture, and nothing else. Proxa keeps them in this browser to know whose data to open.</p>
   </div></div></div>`;
@@ -511,7 +511,9 @@ function showAuth() {
 /* ---------------- shell ---------------- */
 function renderMe() {
   const u = auth.current(); if (!u) return;
-  const av = $('#me-av'); av.textContent = initials(u.name); av.style.background = `hsl(${hue(u.name)} 45% 46%)`;
+  // A Google account shows its own photo; the demo account has none, so it shows a person icon, never initials.
+  const av = $('#me-av'), pic = safeUrl(u.picture || '');
+  av.innerHTML = pic ? `<img src="${esc(pic)}" alt="" referrerpolicy="no-referrer">` : icon('user');
   $('#me-name').textContent = u.name; $('#me-email').textContent = u.demo ? 'Demo account' : u.email;
 }
 function openMenu() {
@@ -530,12 +532,13 @@ function openMenu() {
   };
   setTimeout(() => document.addEventListener('mousedown', function h(e) { if (!m.contains(e.target) && !e.target.closest('#me')) { m.remove(); document.removeEventListener('mousedown', h); } }), 0);
 }
+hydrateIcons(document.querySelector('.side'));
 $('#me').onclick = openMenu;
 function renderTop() {
   const u = auth.current(), el = $('#demobar'), msgs = [];
   if (u?.demo) msgs.push('<b>Demo account.</b> A fictional master resume; the jobs are real public postings.');
   if (conn.replay) msgs.push('<b>Replay model is on.</b> Resumes are written by a seeded stand-in, not Claude.');
-  el.innerHTML = msgs.length ? `<div class="demo-bar">${icon(conn.replay ? 'alert' : 'sparkles')}<div class="grow">${msgs.join(' ')}</div>${u?.demo ? `<button class="btn sm" id="d-reset">${icon('refresh')}Reset demo</button>` : ''}${conn.replay ? '<a class="btn sm" href="#/settings">Settings</a>' : ''}</div>` : '';
+  el.innerHTML = msgs.length ? `<div class="demo-bar">${icon(conn.replay ? 'alert' : 'info')}<div class="grow">${msgs.join(' ')}</div>${u?.demo ? `<button class="btn sm" id="d-reset">${icon('refresh')}Reset demo</button>` : ''}${conn.replay ? '<a class="btn sm" href="#/settings">Settings</a>' : ''}</div>` : '';
   $('#d-reset') && ($('#d-reset').onclick = async () => { if (run?.running) return toast('Wait for the run to finish', 'err'); await db.wipeAll(); await unstage({ all: true }); await seedDemo(); run = null; await refreshConn(); counts(); route(); toast('Demo reset'); });
 }
 async function enterApp() {

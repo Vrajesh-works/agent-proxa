@@ -79,7 +79,7 @@
       const el = els[s.i];
       if (s.key === 'resume') attach(el, rec.pdf); else setValue(el, s.value);
       const mark = el.type === 'file' ? el.closest('label, fieldset, [class*="field"]') || el : el;
-      mark.style.outline = '2px solid #ee5a3b'; mark.style.outlineOffset = '2px';
+      mark.style.outline = '2px solid #e8492a'; mark.style.outlineOffset = '2px';
       filled.push(s.key);
     }
     // Required fields still empty, counting a radio group once (it is answered when any of its options is checked).
