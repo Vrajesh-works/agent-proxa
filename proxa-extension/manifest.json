@@ -1,0 +1,45 @@
+{
+  "manifest_version": 3,
+  "name": "Proxa",
+  "version": "0.4.0",
+  "description": "Connects the Proxa web app to Claude (your own Claude Code sign-in or an API key) and your logged-in browser. Data stays on your device.",
+  "minimum_chrome_version": "116",
+  "permissions": [
+    "storage",
+    "tabs",
+    "tabGroups",
+    "scripting",
+    "alarms",
+    "notifications",
+    "sidePanel",
+    "nativeMessaging"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "action": {
+    "default_title": "Proxa"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://localhost/*",
+        "http://127.0.0.1/*",
+        "https://proxa.app/*",
+        "https://*.proxa.app/*"
+      ],
+      "js": [
+        "bridge.js"
+      ],
+      "run_at": "document_start"
+    }
+  ],
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAuuVVDpw4ZufEkC9dC1HMpnAH7SkPB/6Z+og39bGtB4f/qIYRd7Vr82aq73SxEv06j2epNJo7y919lmb3zuodNC4dfuRCbGPefiIaIU69KI+P7TKz6lVTncOYglqXA1FfR6e9k6pcwfLH0P1wr1WCukItfasS0pLl4KI3e/UegQPIUI/hTH//wNnI5C5JdLHtNeAFe/H5y9GfNoTcsj1smIrE9m7pDRUYJXnnaMVTzlbxl69gcpXsxXVid9FTz1za9FBFiLDhamdgcCtN5yyFpe0OfNadzzIimrYCVLa+64GiCxFx2Aup9SUsf8RVnaScvmrBIkxPtEXdFChTcLeU/wIDAQAB"
+}
