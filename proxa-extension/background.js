@@ -1,14 +1,12 @@
-// Proxa service worker: Claude calls (your Claude Code through the Proxa Connector, or an API key) and reading one
-// job page the user linked. No job-site browsing, no form filling, no messages: Proxa never acts on a site for you.
+// Proxa service worker: Claude calls only (your Claude Code through the Proxa Connector, or an API key).
+// It opens no tabs, reads no pages, fills no forms and sends no messages. Jobs come from public board JSON in the app.
 const get = async k => (await chrome.storage.local.get(k))[k];
 
 // Only the Proxa web app may call the page ops, and only these (security review S1, 2026-12-20).
 // localhost:8080 stays on purpose: the README's local run and the stranger run use it (unpacked extension, not a store build).
 export const APP_ORIGINS = [['http://localhost:8080', '/'], ['https://vrajesh-works.github.io', '/proxa/']];
-const PAGE_OPS = new Set(['ping', 'claude', 'fetchJD', 'notify']);
-const fromApp = sender => { try { const u = new URL(sender.url); return APP_ORIGINS.some(([o, p]) => u.origin === o && u.pathname.startsWith(p)); } catch { return false; } };
-// fetchJD never opens loopback, private-network or single-label hosts (security review S6).
-export const privateHost = raw => { const h = String(raw).toLowerCase().replace(/\.+$/, ''); return /^(localhost|.*\.local|.*\.internal|\[.*\]|0\.|10\.|127\.|169\.254\.|192\.168\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|172\.(1[6-9]|2\d|3[01])\.)/i.test(h) || /\.(local|internal|localhost)$/.test(h) || !h.includes('.'); };
+const PAGE_OPS = new Set(['ping', 'claude']);
+export const fromApp = sender => { try { const u = new URL(sender.url); return APP_ORIGINS.some(([o, p]) => u.origin === o && u.pathname.startsWith(p)); } catch { return false; } };
 
 chrome.action.onClicked.addListener(tab => chrome.sidePanel.open({ windowId: tab.windowId }));
 chrome.sidePanel.setPanelBehavior?.({ openPanelOnActionClick: true }).catch(() => {});
@@ -57,47 +55,9 @@ async function claude(req) {
   return { text: j.content.map(c => c.text || '').join('') };
 }
 
-// Runs inside the job page: returns its visible job text. Reads only; never clicks or types.
-function pageText() {
-  const known = document.querySelector('#jobDescriptionText, .show-more-less-html__markup, .jobs-description__content, [data-automation-id="jobPostingDescription"], #content .job__description, .posting-page, ._descriptionText_oj0x8_198');
-  if (known && known.innerText.length > 200) return { href: location.href, title: document.title, text: known.innerText.replace(/\n{3,}/g, '\n\n').trim().slice(0, 20000) };
-  const ld = [...document.querySelectorAll('script[type="application/ld+json"]')].map(s => { try { return JSON.parse(s.textContent); } catch { return null; } })
-    .flatMap(x => (Array.isArray(x) ? x : x?.['@graph'] || [x])).find(x => x?.['@type'] === 'JobPosting');
-  const el = document.querySelector('main, article, [role=main]') || document.body;
-  const text = ld?.description ? new DOMParser().parseFromString(ld.description, 'text/html').body.innerText : el.innerText;
-  return { href: location.href, title: ld?.title || document.title, text: (text || '').replace(/\n{3,}/g, '\n\n').trim().slice(0, 20000) };
-}
-
-// Opens the link the user pasted in a background tab, reads it, closes the tab.
-async function fetchJD({ url }) {
-  let u; try { u = new URL(url); } catch { throw new Error('Enter a full http(s) link'); }
-  if (!/^https?:$/.test(u.protocol)) throw new Error('Enter a full http(s) link');
-  if (privateHost(u.hostname)) throw new Error('Proxa only reads public job pages');
-  const tab = await chrome.tabs.create({ url: u.href, active: false });
-  try {
-    await new Promise((res, rej) => {
-      const t = setTimeout(() => { chrome.tabs.onUpdated.removeListener(l); rej(new Error('Page took too long to load')); }, 30000);
-      const l = (id, info) => { if (id === tab.id && info.status === 'complete') { clearTimeout(t); chrome.tabs.onUpdated.removeListener(l); res(); } };
-      chrome.tabs.onUpdated.addListener(l);
-    });
-    await new Promise(r => setTimeout(r, 1500));   // let client-rendered pages settle
-    // A public link may redirect to a private host: check where the tab ended up before reading it (S8).
-    const final = new URL((await chrome.tabs.get(tab.id)).url || 'about:blank');
-    if (!/^https?:$/.test(final.protocol) || privateHost(final.hostname)) throw new Error('Proxa only reads public job pages');
-    const [{ result }] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: pageText });
-    // The tab can navigate between the check above and the read: check the URL of the document that was actually read (S10).
-    const read = new URL(result?.href || 'about:blank');
-    if (!/^https?:$/.test(read.protocol) || privateHost(read.hostname)) throw new Error('Proxa only reads public job pages');
-    delete result.href;
-    if (!result?.text || result.text.length < 200) throw new Error('Could not read a job description (login wall?). Paste it instead.');
-    return result;
-  } finally { chrome.tabs.remove(tab.id).catch(() => {}); }
-}
-
 const ops = {
   ping: async () => { const s = await cachedStatus(); return { version: chrome.runtime.getManifest().version, ready: s.ready, provider: s.provider, account: s.claudeCode.email || '', plan: s.claudeCode.plan || '' }; },
-  claude, fetchJD,
-  notify: async ({ title, message }) => chrome.notifications.create({ type: 'basic', iconUrl: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=', title: String(title).slice(0, 60), message: String(message).slice(0, 200) }),
+  claude,
   // Side panel only:
   status: () => cachedStatus(true),
   setProvider: async ({ provider, model }) => { if (!['claude-code', 'api-key'].includes(provider)) throw new Error('Unknown provider'); await chrome.storage.local.set({ provider, ...(model ? { ccModel: model } : {}) }); return cachedStatus(true); },
