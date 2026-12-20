@@ -1,0 +1,59 @@
+# 09 Audit note
+
+Scaffold by Claude (Opus 5.5), 2026-12-20. The facts (what each finding was and what the code does now) are filled
+in from the repo. **The predictions, the judgments and the Gap Account are Vrajesh's** and are left blank for them.
+
+## 1. Predictions, written before review 2 (Vrajesh)
+
+What will a fresh reviewer find in the finished system (web app, extension, connector, eval)? Where is it weakest?
+
+> _(to write before review 2 is started)_
+
+## 2. Review 1 (core modules, 2026-12-20): what happened to each finding
+
+Report: `audit/review-1-core-2026-12-20.md`. Reviewer: a separate Claude subagent given file paths and questions, not
+the builder's conclusions. Regression tests are named after the finding in `tests/core.test.js`; the red run before the
+fixes is `evidence/04-red-after-review-1.txt`, the green run after is `05-green-after-review-1.txt`.
+
+| Disposition | Findings |
+|---|---|
+| Fixed, with a regression test named after it | R1, R2, R6, R7, R8, R10, R11, R12, R15, R16, R17, R19, R21, R22, R23, R24, R25, R26, R27, R30, R34, R38, R40 |
+| Fixed without a test of its own | R0 (the app now runs the tested core: `a052208`), R18 (the app prints the exact approved HTML and re-checks at click), R28 (covered by the R15 test: both ages checked), R29 (contract now names `read_job`), R39 (repair prompt wraps the previous output and the check report in data tags, angle brackets neutralized) |
+| Partly fixed | R3 (inflation qualifiers caught, test R3; a number moved to another noun is not: case F12), R20 (failed calls are logged with their error; arguments are not logged) |
+| Not fixed, left to the human gate | R4 (a term may move between employers), R5 (summary meaning), R9 (no cap on bullet count or length), R13 (an en-dash range in the master cannot be copied), R14 (a forged decision object in the user's own browser), R41 (bullet text may contain an email or URL) |
+| Test-gap findings not individually re-checked | R31, R32, R33, R35, R36, R37 (some are covered by later tests, for example R19 for R32 and R25 for R37; not verified one by one) |
+
+Vrajesh's judgment of each "not fixed" item (agree it can wait? why?):
+
+> _(to write)_
+
+## 3. Security review (automated, on each commit)
+
+| # | Finding | What was done | Where |
+|---|---|---|---|
+| S1 | Any local page could drive the extension | Content script limited to the two app origins; background checks the sender and allows only `ping` and `claude` | `manifest.json`, `background.js` `fromApp` |
+| S2 | Weak HTML sanitizer on model output | Removed: the model returns JSON, every field is escaped, the preview frame runs no scripts, CSP | `core/render.js`, `app/index.html` |
+| S3 | Browser agent could navigate anywhere with the user's sessions | Removed from the product | `d7a749c`, `f7aace4` |
+| S4 | Connector used a shared temp folder | Private `mkdtemp` folder per call, deleted after | `proxa-connector/host.js` |
+| S5 | Link built from a stored URL without a scheme check | `safeUrl`: http and https only | `app.js` |
+| S6, S7 | Origin and path matching; Claude request forwarded as is | Exact origin and path; request rebuilt from known fields, size capped | `background.js` |
+| S8, S10 | Job page reading could reach private hosts or redirect | Checks added (`6f4c4c5`, `5fac498`), then moot: page reading was removed | `f7aace4` |
+| S9 | Tag stripping in the prompt was bypassable by nesting | Angle brackets become look-alike characters; test S9 | `core/agent.js` `clean` |
+
+## 4. Review 2 (finished system)
+
+> _(started after section 1 is written; findings and Vrajesh's judgment of each go here)_
+
+## 5. Failed cases
+
+From `npm run eval` (`evidence/08-eval-fixture.txt`): F11 meaning change, F12 number rebound to another noun, F13
+lowercase tool not in the list, F17 a remote job in Estonia passes the US-only screen, F18 "Sr" without a dot passes
+the seniority screen. All five were marked as known gaps before the run.
+
+From the held-out live run: _(to add after `npm run eval:live` and the labels)_
+
+## 6. Gap Account (Vrajesh)
+
+What the system claims, what the evidence supports, and the gap between them:
+
+> _(to write)_
