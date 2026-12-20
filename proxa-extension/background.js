@@ -3,9 +3,12 @@
 const get = async k => (await chrome.storage.local.get(k))[k];
 
 // Only the Proxa web app may call the page ops, and only these (security review S1, 2026-12-20).
-export const APP_ORIGINS = ['http://localhost:8080/', 'https://vrajesh-works.github.io/proxa/'];
+// localhost:8080 stays on purpose: the README's local run and the stranger run use it (unpacked extension, not a store build).
+export const APP_ORIGINS = [['http://localhost:8080', '/'], ['https://vrajesh-works.github.io', '/proxa/']];
 const PAGE_OPS = new Set(['ping', 'claude', 'fetchJD', 'notify']);
-const fromApp = sender => !!sender?.url && APP_ORIGINS.some(o => sender.url.startsWith(o));
+const fromApp = sender => { try { const u = new URL(sender.url); return APP_ORIGINS.some(([o, p]) => u.origin === o && u.pathname.startsWith(p)); } catch { return false; } };
+// fetchJD never opens loopback, private-network or single-label hosts (security review S6).
+export const privateHost = h => /^(localhost|.*\.local|.*\.internal|\[.*\]|0\.|10\.|127\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/i.test(h) || !h.includes('.');
 
 chrome.action.onClicked.addListener(tab => chrome.sidePanel.open({ windowId: tab.windowId }));
 chrome.sidePanel.setPanelBehavior?.({ openPanelOnActionClick: true }).catch(() => {});
@@ -34,7 +37,9 @@ async function cachedStatus(force) {
   statusCache = await providerStatus(); statusAt = Date.now(); return statusCache;
 }
 
-async function claude(body) {
+// The page's request is rebuilt from known fields with a capped size, never forwarded as is (security review S7).
+async function claude(req) {
+  const body = { model: String(req.model || 'claude-sonnet-5-5'), max_tokens: Math.min(Number(req.max_tokens) || 4000, 8000), system: String(req.system || ''), messages: [{ role: 'user', content: String(req.messages?.[0]?.content || '') }] };
   const provider = (await get('provider')) || 'claude-code';
   if (provider === 'claude-code') {
     const r = await native('ask', { system: body.system, user: body.messages?.[0]?.content || '', model: (await get('ccModel')) || 'sonnet' });
@@ -67,6 +72,7 @@ function pageText() {
 async function fetchJD({ url }) {
   let u; try { u = new URL(url); } catch { throw new Error('Enter a full http(s) link'); }
   if (!/^https?:$/.test(u.protocol)) throw new Error('Enter a full http(s) link');
+  if (privateHost(u.hostname)) throw new Error('Proxa only reads public job pages');
   const tab = await chrome.tabs.create({ url: u.href, active: false });
   try {
     await new Promise((res, rej) => {
