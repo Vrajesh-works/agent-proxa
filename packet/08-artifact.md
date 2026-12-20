@@ -6,7 +6,7 @@ Drafted by Claude (Opus 5.5) on 2026-12-20; Vrajesh reviews it.
 connector (`proxa-connector/`), in this repository.
 
 - How to run it from a fresh clone, with and without Claude: [README](../README.md#run-it-5-minutes-no-claude-needed)
-- Hosted copy (static, once the repository is public): `https://vrajesh-works.github.io/proxa/`
+- Hosted copy (static, GitHub Pages): https://proxafor.me/ (repository: https://github.com/Vrajesh-works/agent-proxa)
 - The demo video: `DEMO.md` (link, file name and SHA-256; the video file is not in git)
 
 ## Fresh-clone check
@@ -14,8 +14,8 @@ connector (`proxa-connector/`), in this repository.
 The commands a stranger runs, exactly as in the README:
 
 ```
-git clone https://github.com/Vrajesh-works/proxa.git
-cd proxa
+git clone https://github.com/Vrajesh-works/agent-proxa.git
+cd agent-proxa
 npm test
 npm run eval
 npm run serve

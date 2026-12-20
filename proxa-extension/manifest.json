@@ -33,7 +33,7 @@
     {
       "matches": [
         "http://localhost:8080/*",
-        "https://vrajesh-works.github.io/proxa/*"
+        "https://proxafor.me/*"
       ],
       "js": [
         "bridge.js"

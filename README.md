@@ -21,8 +21,8 @@ Claude Code sign-in through a small local connector.
 ## Run it (5 minutes, no Claude needed)
 
 ```
-git clone https://github.com/Vrajesh-works/proxa.git
-cd proxa
+git clone https://github.com/Vrajesh-works/agent-proxa.git
+cd agent-proxa
 npm test            # 86 tests, no network
 npm run eval        # 26 deliberate failure cases, no network
 npm run serve       # http://localhost:8080
@@ -61,7 +61,7 @@ Works on Greenhouse, Lever and Ashby forms, with the extension loaded (step 1 ab
 4. Answer the rest yourself, check every field, and submit the form yourself. Proxa never submits.
 
 Google sign-in needs a Google OAuth client ID in `proxa-web/js/config.js` (Google Cloud Console, Credentials, OAuth
-client ID, Web application, authorized JavaScript origins `http://localhost:8080` and the Pages origin). Without one,
+client ID, Web application, authorized JavaScript origins `http://localhost:8080` and `https://proxafor.me`). Without one,
 the sign-in screen says so and the demo still works.
 
 ## Evaluation and evidence
