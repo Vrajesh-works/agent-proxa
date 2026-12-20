@@ -9,7 +9,8 @@
 //       blank labeling sheet to eval/labels-<run>.csv.
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawn, execFileSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
+import { ask } from './connector.js';
 import { createHash } from 'node:crypto';
 import { parseArgs } from 'node:util';
 import { DEMO_MASTER } from '../proxa-web/js/demo.js';
@@ -116,26 +117,6 @@ async function fixture() {
 }
 
 // ---- live mode ----------------------------------------------------------------------------------------------------
-const HOST = path.join(ROOT, 'proxa-connector/host.js');
-// One native-messaging round trip: 4-byte little-endian length + JSON, the framing Chrome uses with the connector.
-function ask(req, model) {
-  return new Promise((resolve, reject) => {
-    const p = spawn(process.execPath, [HOST], { stdio: ['pipe', 'pipe', 'inherit'] });
-    let buf = Buffer.alloc(0);
-    p.stdout.on('data', d => {
-      buf = Buffer.concat([buf, d]);
-      if (buf.length < 4 || buf.length < 4 + buf.readUInt32LE(0)) return;
-      const m = JSON.parse(buf.subarray(4, 4 + buf.readUInt32LE(0)).toString('utf8'));
-      p.stdin.end();
-      m.ok ? resolve(m.data) : reject(new Error(m.error));
-    });
-    p.on('error', reject);
-    p.on('close', code => reject(new Error(`connector exited (${code}) without a reply`)));   // ignored once settled
-    const b = Buffer.from(JSON.stringify({ id: 1, op: 'ask', payload: { system: req.system, user: req.user, model } }), 'utf8');
-    const h = Buffer.alloc(4); h.writeUInt32LE(b.length, 0);
-    p.stdin.write(Buffer.concat([h, b]));
-  });
-}
 const csv = s => `"${String(s ?? '').replace(/"/g, '""')}"`;
 const srcText = (kind, id, src) => (master[kind].find(e => e.id === id)?.bullets || []).find(b => b.id === src)?.text || '(no such master bullet)';
 
