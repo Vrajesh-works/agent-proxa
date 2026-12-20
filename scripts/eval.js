@@ -148,6 +148,8 @@ async function live() {
       }
       rec.final = { ok: final.r.ok, status: final.r.ok ? 'ready' : 'check-failed', tailored: parseTailored(final.text) };
       rec.ms = Date.now() - t0;
+      // The summary is the text the model writes most freely (bullets are mostly copied), so it is labeled too.
+      labels.push([run, job.id, 'summary', master.summary, rec.final.tailored?.summary].map(csv).join(',') + ',,');
       for (const kind of ['experience', 'projects'])
         for (const e of rec.final.tailored?.[kind] || []) for (const b of e?.bullets || [])
           labels.push([run, job.id, `${kind}:${e.id}:${b?.src}`, srcText(kind, e.id, b?.src), b?.text].map(csv).join(',') + ',,');

@@ -24,6 +24,19 @@
   F12 number rebound, F13 lowercase tool, F17 Estonia, F18 "Sr"), 0 other misses. Output: `../evidence/08-eval-fixture.txt`.
 - 2026-12-20, Claude ran one **dev** job live (`--split dev --limit 1`) only to check the connector path works:
   `../evidence/raw/dev-2026-12-20T09-33-46/`. It passed C1 on the first draft. Not part of any reported result.
+- 2026-12-20, **held-out run**, started by Claude at the user's request; the model calls ran on the user's Claude Code
+  plan (Sonnet, tools off) at commit `08ccc19`, prompt SHA-256 `6e245df182c0...`, the same prompt as the dev check.
+  Output: `../evidence/12-eval-live-heldout.txt`, raw: `../evidence/raw/heldout-2026-12-20T20-28-51/`.
+  - Result: 11 of 11 passed C1 on the first draft; no repair, no error. 3 of the 11 would also pass the screens; 8
+    would be skipped (low overlap, US citizenship, 5+ years), and were tailored anyway, as designed above.
+  - What that pass is worth (Claude's count from the raw files): 96 of the 98 final bullets are copied word for word
+    from the 9 master bullets, and the other 2 only reorder a master bullet's words. Each resume reuses nearly every
+    master bullet. So the bullets passing C1 shows the model kept to the master, not that it tailored them. The text
+    the model really wrote is the 11 summaries; C1 checked their words, not their meaning (for example "a focus on
+    reliability, performance and production quality").
+  - Labeling sheet: `labels-heldout-2026-12-20T20-28-51.csv`, 109 rows (98 bullets, then the 11 summaries, added
+    after the run from the raw files because the first version of the sheet listed bullets only; `eval.js` now writes
+    summary rows itself). **Labels not yet filled in** by the user.
 
 ## Limits
 
