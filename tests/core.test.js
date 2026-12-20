@@ -7,7 +7,8 @@ import { renderResume } from '../proxa-web/js/core/render.js';
 import { makeProposal, decide, check } from '../proxa-web/js/core/gate.js';
 import { guard, PolicyError } from '../proxa-web/js/core/policy.js';
 import { matchJob } from '../proxa-web/js/core/criteria.js';
-import { runLoop } from '../proxa-web/js/core/agent.js';
+import { runLoop, tailorPrompt } from '../proxa-web/js/core/agent.js';
+import { normalizeMaster } from '../proxa-web/js/core/master.js';
 
 const BANNED = 'spearheaded, leveraged, utilized';
 const rules = t => checkTailored(t, MASTER, { bannedWords: BANNED }).problems.map(p => p.rule);
@@ -128,6 +129,26 @@ test('C5 low overlap and finder screens reject', () => {
   assert.equal(matchJob({ ...JOB, description: 'We write Go and Rust.' }, MASTER, {}).reason, 'low-overlap');
   assert.equal(matchJob({ ...JOB, title: 'Senior Software Engineer' }, MASTER, {}).reason, 'excluded word');
   assert.equal(matchJob({ ...JOB, description: JOB.description + ' Active TS/SCI clearance required.' }, MASTER, {}).reason, 'needs security clearance');
+});
+
+/* Master normalization (added with master.js, after the contract) */
+test('master: ids assigned, strings trimmed, skills deduped, bullets from strings or objects', () => {
+  const m = normalizeMaster({ name: ' Alex ', skills: 'Python, python , React', experience: [{ company: 'A', title: 'T', bullets: ['  one ', { text: 'two' }, ''] }], projects: [{ name: 'P', bullets: ['x'] }, { name: '' }] });
+  assert.equal(m.name, 'Alex'); assert.deepEqual(m.skills, ['Python', 'React']);
+  assert.deepEqual(m.experience[0].bullets, [{ id: 'e1b1', text: 'one' }, { id: 'e1b2', text: 'two' }]);
+  assert.equal(m.projects.length, 1); assert.equal(m.projects[0].bullets[0].id, 'p1b1');
+});
+test('master: missing name or experience is refused', () => {
+  assert.throws(() => normalizeMaster({ experience: [{ company: 'A' }] }), /name/);
+  assert.throws(() => normalizeMaster({ name: 'A', experience: [] }), /experience/);
+  assert.throws(() => normalizeMaster(null));
+});
+test('master: the fixture survives normalization unchanged', () => {
+  assert.deepEqual(normalizeMaster(MASTER), { ...MASTER, projects: MASTER.projects.map(p => ({ ...p })) });
+});
+test('prompt sent to the model leaves out contact details', () => {
+  const p = tailorPrompt(MASTER, JOB, BANNED);
+  for (const s of [MASTER.email, MASTER.phone, MASTER.links]) assert.ok(!p.user.includes(s), s);
 });
 
 /* C4 loop */
