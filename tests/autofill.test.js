@@ -95,7 +95,7 @@ test('C6b handoff only for a valid approval, bound to the approved resume and it
 
 // The fill script is a classic script injected into the form's tab; here it runs in a bare VM context.
 const FILL_SRC = readFileSync(new URL('../proxa-extension/fill.js', import.meta.url), 'utf8');
-const ctx = vm.createContext({});
+const ctx = vm.createContext({ URL });   // the page and the side panel both have URL; nothing else is provided
 vm.runInContext(FILL_SRC, ctx);
 const { proxaClassify: classify, proxaPlan: plan } = ctx;
 
@@ -143,6 +143,25 @@ test('C6c plan fills only empty fields, attaches one resume, and keeps what the 
   ], rec);
   assert.deepEqual(JSON.parse(JSON.stringify(steps)), [{ i: 0, key: 'firstName', value: 'Alex' }, { i: 3, key: 'resume' }, { i: 5, key: 'phone', value: '555-0100' }]);
   assert.deepEqual(JSON.parse(JSON.stringify(plan([{ label: 'Resume', type: 'file', hasFile: true }, { label: 'CV', type: 'file', hasFile: false }], rec))), []);
+});
+
+test('C6c sameForm: a resume approved for one job is never filled into another job\'s form', () => {
+  const { proxaSameForm: sameForm } = ctx;
+  const gh = 'https://job-boards.greenhouse.io/stripe/jobs/6176758';
+  assert.ok(sameForm(gh, gh));
+  assert.ok(sameForm('https://job-boards.greenhouse.io/stripe/jobs/6176758?gh_src=abc#app', gh));
+  assert.ok(sameForm('https://boards.greenhouse.io/stripe/jobs/6176758', gh));
+  assert.ok(!sameForm('https://job-boards.greenhouse.io/stripe/jobs/6176759', gh));
+  assert.ok(!sameForm('https://job-boards.greenhouse.io/acme/jobs/6176758', gh));
+  const lv = 'https://jobs.lever.co/acme/abc-123/apply';
+  assert.ok(sameForm('https://jobs.lever.co/acme/abc-123/apply', lv));
+  assert.ok(sameForm('https://jobs.lever.co/acme/abc-123', lv));
+  assert.ok(!sameForm('https://jobs.lever.co/acme/abc-1234/apply', lv));
+  assert.ok(sameForm('https://jobs.ashbyhq.com/acme/u-1/application', 'https://jobs.ashbyhq.com/acme/u-1/application'));
+  assert.ok(!sameForm('https://jobs.ashbyhq.com/acme/u-2/application', 'https://jobs.ashbyhq.com/acme/u-1/application'));
+  assert.ok(!sameForm('https://evil.example/stripe/jobs/6176758', gh));
+  assert.ok(!sameForm('not a url', gh));
+  assert.ok(!sameForm(gh, ''));
 });
 
 test('C6c the fill script never submits, clicks or presses keys', () => {

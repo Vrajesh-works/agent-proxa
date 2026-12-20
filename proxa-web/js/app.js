@@ -15,6 +15,9 @@ import { normalizeMaster, masterPrompt } from './core/master.js';
 import { checkMasterSource } from './core/trace.js';
 import { renderResume, printable } from './core/render.js';
 import { makeProposal, decide, check, sha256, canonical, MAX_AGE_MS } from './core/gate.js';
+import { resumePdf } from './core/pdf.js';
+import { handoff, formUrl } from './core/handoff.js';
+import * as bridge from './bridge.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -55,6 +58,8 @@ const getMaster = async () => (await db.kvGet('master'))?.master || null;
 const CRIT_KEYS = ['roles', 'exclude', 'skipCompanies', 'hours', 'maxYears', 'usOnly', 'skipDefense', 'boards'];
 const getCriteria = async () => ({ ...Object.fromEntries(CRIT_KEYS.map(k => [k, FIND[k]])), minSkills: 2, ...(await db.kvGet('criteria', {})) });
 const getBudget = async () => budgetOf(await db.kvGet('budget', {}));
+// C6c: a new decision on a job, or a new master, removes handoffs the extension holds. No extension, nothing to remove.
+const unstage = p => (conn.extension ? bridge.call('unstage', p, 5000).catch(() => {}) : Promise.resolve());
 
 let conn = { ready: false };
 async function refreshConn() {
@@ -122,7 +127,7 @@ async function jobPage(id) {
   const master = await getMaster();
   const html = job.tailored && master ? renderResume(master, job.tailored) : '';
   const gate = job.decision ? await check(job.decision, { job, master, html }) : null;
-  const title = `${master?.name || 'Resume'} - ${job.company}`, link = safeUrl(job.url);
+  const title = `${master?.name || 'Resume'} - ${job.company}`, link = safeUrl(job.url), form = formUrl(job);
   const problems = job.problems || [];
   let tab = html ? 'resume' : 'jd';
 
@@ -140,7 +145,11 @@ async function jobPage(id) {
         <button class="btn" id="d-refuse" ${d?.decision === 'refuse' ? 'disabled' : ''}>${icon('x')}Refuse</button>
         <button class="btn" id="d-defer" ${d?.decision === 'defer' ? 'disabled' : ''}>${icon('clock')}Defer</button>
       </div>
-      <button class="btn block" id="d-pdf" style="margin-top:10px" ${valid ? '' : 'disabled'} title="${valid ? 'Print or save as PDF' : 'Approve first'}">${icon('download')}Download PDF</button>
+      <div class="flex wrapf" style="margin-top:10px">
+        <button class="btn grow" id="d-pdf" ${valid ? '' : 'disabled'} title="${valid ? 'Save this resume as a PDF file' : 'Approve first'}">${icon('download')}Download PDF</button>
+        <button class="btn grow" id="d-fill" ${valid && conn.extension && form ? '' : 'disabled'} title="${!valid ? 'Approve first' : !form ? 'Autofill works on Greenhouse, Lever and Ashby forms' : conn.extension ? 'Send to the Proxa extension and open the application form' : 'Install the Proxa extension to autofill'}">${icon('sparkles')}Autofill</button>
+      </div>
+      ${valid ? `<p class="hint" style="margin-top:10px">Autofill opens the application form. Click <b>Fill</b> in the Proxa side panel: it fills your contact details from your master and attaches this resume. Proxa never submits. You check the form and submit it yourself.</p>` : ''}
       <p class="hint" style="margin-top:10px">An approval is bound by SHA-256 to this exact resume, your master resume and this job posting. A change to any of them, or 24 hours, voids it.</p>
       ${d?.proposal?.resumeHash ? `<div class="muted" style="font:11px/1.6 var(--mono);margin-top:8px;word-break:break-all">resume ${esc(d.proposal.resumeHash.slice(0, 16))}<br>master ${esc(d.proposal.masterHash.slice(0, 16))}<br>job ${esc(d.proposal.jdHash.slice(0, 16))}</div>` : ''}
     </div></div>`;
@@ -148,7 +157,7 @@ async function jobPage(id) {
   const checkCard = () => job.status === 'skipped' ? '' : `<div class="card"><div class="card-h"><h3>Truthfulness check</h3><span class="chip ${problems.length ? 'c-rejected' : 'c-offer'}">${problems.length ? `${problems.length} problem${problems.length > 1 ? 's' : ''}` : 'Passed'}</span></div><div class="card-b">
     ${problems.length ? problems.map(p => `<div class="rule"><span class="st no">${icon('x')}</span><div class="grow"><b>${esc(p.rule)}</b> <span class="muted">${esc(p.where)}</span>${p.detail ? `<div class="t2">${esc(p.detail)}</div>` : ''}</div></div>`).join('')
       : `<div class="rule"><span class="st ok">${icon('check')}</span><div class="grow">Every line traces to a line of your master resume, with no new numbers, tools or skills, no dashes and no banned words.</div></div>`}
-    ${job.repaired ? `<p class="hint">The first draft failed the check (${(Array.isArray(job.repaired) ? job.repaired : []).map(p => esc(p.rule + (p.detail ? ': ' + p.detail : ''))).join('; ')}), so Proxa asked for one repair.</p>` : ''}
+    ${job.repaired ? `<p class="hint">The first draft failed the check${Array.isArray(job.repaired) && job.repaired.length ? ` (${job.repaired.map(p => esc(p.rule + (p.detail ? ': ' + p.detail : ''))).join('; ')})` : ''}, so Proxa asked for one repair.</p>` : ''}
     ${(job.matched || []).length ? `<div class="sep"></div><div class="muted" style="font-size:12px;margin-bottom:6px">Skills this job asks for that you have</div><div class="flex wrapf" style="gap:6px">${job.matched.map(s => `<span class="chip plain c-approved">${esc(s)}</span>`).join('')}</div>` : ''}
     ${job.provider === 'replay' ? `<p class="hint">Written by the Replay model, a seeded stand-in, not Claude.</p>` : ''}</div></div>`;
   const sources = () => {
@@ -191,6 +200,7 @@ async function jobPage(id) {
       catch (e) { if (kind === 'approve') throw e; p = { jobId: id, resumeHash: '', masterHash: '', jdHash: '', createdAt: Date.now() }; }
       fresh.decision = decide(p, kind);
       await db.jobPut(fresh); counts();
+      await unstage({ jobId: id });   // any new decision voids a handoff made from the old one
       toast({ approve: 'Approved. Download is now enabled.', refuse: 'Refused', defer: 'Deferred' }[kind]);
       jobPage(id);
     } catch (e) { toast(e.message, 'err'); }
@@ -198,11 +208,27 @@ async function jobPage(id) {
   $('#d-approve') && ($('#d-approve').onclick = () => decideAs('approve'));
   $('#d-refuse') && ($('#d-refuse').onclick = () => decideAs('refuse'));
   $('#d-defer') && ($('#d-defer').onclick = () => decideAs('defer'));
+  // Both buttons check the approval again at the moment of use, against the job, master and resume as they are now.
+  const current = async () => { const fresh = await db.jobGet(id), m = await getMaster(); return { job: fresh, master: m, html: fresh.tailored && m ? renderResume(m, fresh.tailored) : '' }; };
+  const invalid = reason => { toast(`Approval no longer valid: ${INVALID[reason] || reason}`, 'err'); jobPage(id); };
   $('#d-pdf') && ($('#d-pdf').onclick = async () => {
-    const fresh = await db.jobGet(id), m = await getMaster(), h = fresh.tailored && m ? renderResume(m, fresh.tailored) : '';
-    const g = await check(fresh.decision, { job: fresh, master: m, html: h });   // checked again at the moment of use
-    if (!g.valid) { toast(`Approval no longer valid: ${INVALID[g.reason] || g.reason}`, 'err'); return jobPage(id); }
-    printHtml(h, title);
+    const c = await current(), g = await check(c.job.decision, c);
+    if (!g.valid) return invalid(g.reason);
+    let bytes;
+    try { bytes = resumePdf(c.master, c.job.tailored); } catch { return printHtml(c.html, title); }   // a character the PDF font lacks: print instead
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+    a.download = `${title.replace(/[^\w .()-]/g, '')}.pdf`;
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  });
+  $('#d-fill') && ($('#d-fill').onclick = async () => {
+    const c = await current();
+    try {
+      const rec = await handoff({ ...c, decision: c.job.decision, pdf: resumePdf(c.master, c.job.tailored) });
+      await bridge.call('handoff', rec, 10000);
+      if (rec.formUrl) window.open(rec.formUrl, '_blank', 'noopener');
+      toast(rec.formUrl ? 'Sent to the Proxa extension. On the form, open the side panel and click Fill.' : 'Sent to the Proxa extension. Open the application form, then click Fill in the side panel.');
+    } catch (e) { e.reason ? invalid(e.reason) : toast(e.message, 'err'); }
   });
 }
 
@@ -396,6 +422,7 @@ function masterEditor(draft) {
         const m = fromEditable(ed), old = await db.kvGet('master'), hash = await sha256(canonical(m));
         await db.kvSet('master', { master: m, text: draft.text, fileName: draft.fileName, confirmedAt: Date.now(), hash });
         await db.kvSet('draft', null);
+        if (old?.hash !== hash) await unstage({ all: true });
         toast(old && old.hash !== hash ? 'Master confirmed. Approvals made with the old master no longer count.' : 'Master confirmed');
         master();
       } catch (e) { toast(e.message, 'err'); }
@@ -435,7 +462,7 @@ async function settings() {
   $('#s-theme').onclick = () => { toggleTheme(); settings(); };
   $('#s-seen').onclick = async () => { await db.kvSet('seen', []); toast('The next run can tailor jobs it has seen before'); };
   $('#s-out').onclick = () => { auth.signOut(); toast('Signed out'); showAuth(); };
-  $('#s-wipe').onclick = async () => { if (!confirm('Delete your master resume, jobs, decisions and run logs from this browser? This cannot be undone.')) return; await db.wipeAll(); auth.signOut(); toast('All your data was deleted'); showAuth(); };
+  $('#s-wipe').onclick = async () => { if (!confirm('Delete your master resume, jobs, decisions and run logs from this browser? This cannot be undone.')) return; await db.wipeAll(); await unstage({ all: true }); auth.signOut(); toast('All your data was deleted'); showAuth(); };
 }
 
 /* ---------------- sign in ---------------- */
@@ -509,7 +536,7 @@ function renderTop() {
   if (u?.demo) msgs.push('<b>Demo account.</b> A fictional master resume; the jobs are real public postings.');
   if (conn.replay) msgs.push('<b>Replay model is on.</b> Resumes are written by a seeded stand-in, not Claude.');
   el.innerHTML = msgs.length ? `<div class="demo-bar">${icon(conn.replay ? 'alert' : 'sparkles')}<div class="grow">${msgs.join(' ')}</div>${u?.demo ? `<button class="btn sm" id="d-reset">${icon('refresh')}Reset demo</button>` : ''}${conn.replay ? '<a class="btn sm" href="#/settings">Settings</a>' : ''}</div>` : '';
-  $('#d-reset') && ($('#d-reset').onclick = async () => { if (run?.running) return toast('Wait for the run to finish', 'err'); await db.wipeAll(); await seedDemo(); run = null; await refreshConn(); counts(); route(); toast('Demo reset'); });
+  $('#d-reset') && ($('#d-reset').onclick = async () => { if (run?.running) return toast('Wait for the run to finish', 'err'); await db.wipeAll(); await unstage({ all: true }); await seedDemo(); run = null; await refreshConn(); counts(); route(); toast('Demo reset'); });
 }
 async function enterApp() {
   const u = auth.current(); if (!u) return showAuth();

@@ -98,6 +98,7 @@ Vrajesh decided on 2026-12-20 that the extension fills application forms, includ
 - **C6c. The extension (`proxa-extension/`):**
   - It accepts a handoff only from the Proxa app (the S1 rule), and only when it holds a PDF of 2 MB or less and `validUntil` is in the future and no more than 24 hours away. An expired handoff is dropped and never filled.
   - It fills only when the user clicks Fill in the side panel. It fills only the current tab, and only on Greenhouse, Lever and Ashby hosts, which are optional host permissions that Chrome asks the user to grant. It has no standing access to any job site.
+  - `sameForm(tabUrl, formUrl)`: it fills a tab only when the tab shows the form of the job the resume was approved for, so one company's resume is never attached to another company's form. This rule was added while building the side panel, with its test before its code.
   - `classify(field)` names a field from its label, name, id, autocomplete and placeholder. The result is a contact key, `resume`, or nothing. It never fills a referral, reference, emergency-contact, manager, "how did you hear", preferred-name, company, school or cover-letter field, any free-text question, or any checkbox, radio or select.
   - It fills only empty fields and never changes what the user typed. It attaches the resume to the first empty resume file input only.
   - It never submits. The fill script contains no click, submit, requestSubmit or key event. Submitting stays a human action, and `submit` and `apply` stay on the C3 never-list.

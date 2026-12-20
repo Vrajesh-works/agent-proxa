@@ -1,11 +1,15 @@
-// Proxa service worker: Claude calls only (your Claude Code through the Proxa Connector, or an API key).
-// It opens no tabs, reads no pages, fills no forms and sends no messages. Jobs come from public board JSON in the app.
+// Proxa service worker: Claude calls (your Claude Code through the Proxa Connector, or an API key), and holding the
+// approved handoffs the side panel fills forms from (C6c). It reads no pages and never submits, applies or sends.
 const get = async k => (await chrome.storage.local.get(k))[k];
 
 // Only the Proxa web app may call the page ops, and only these (security review S1, 2026-12-20).
 // localhost:8080 stays on purpose: the README's local run and the stranger run use it (unpacked extension, not a store build).
 export const APP_ORIGINS = [['http://localhost:8080', '/'], ['https://vrajesh-works.github.io', '/proxa/']];
-const PAGE_OPS = new Set(['ping', 'claude']);
+export const PAGE_OPS = new Set(['ping', 'claude', 'handoff', 'unstage']);
+// Job sites the side panel may fill, as optional host permissions the user grants in Chrome's prompt (manifest.json).
+export const ATS = ['https://boards.greenhouse.io/*', 'https://job-boards.greenhouse.io/*', 'https://jobs.lever.co/*', 'https://jobs.ashbyhq.com/*'];
+export const MAX_PDF = 2 * 1024 * 1024;
+const DAY = 24 * 3600e3;
 export const fromApp = sender => { try { const u = new URL(sender.url); return APP_ORIGINS.some(([o, p]) => u.origin === o && u.pathname.startsWith(p)); } catch { return false; } };
 
 chrome.action.onClicked.addListener(tab => chrome.sidePanel.open({ windowId: tab.windowId }));
@@ -55,9 +59,46 @@ async function claude(req) {
   return { text: j.content.map(c => c.text || '').join('') };
 }
 
+// ---- Autofill handoffs (C6c) ----
+// The app sends one record per approved job (core/handoff.js). Rebuilt from known fields with caps, like claude() (S7).
+export function handoffError(r, now = Date.now()) {
+  if (!r || typeof r !== 'object' || typeof r.jobId !== 'string' || !r.jobId) return 'no job';
+  if (!Number.isFinite(r.validUntil) || r.validUntil <= now) return 'expired';
+  if (r.validUntil > now + DAY) return 'too long';
+  const b = r.pdf?.base64;
+  if (typeof b !== 'string' || !b.startsWith('JVBERi0')) return 'not a PDF';   // "%PDF-" in base64
+  if (b.length * 3 / 4 > MAX_PDF) return 'too large';
+  return '';
+}
+const cap = (v, n = 300) => String(v ?? '').slice(0, n);
+const FIELDS = ['firstName', 'lastName', 'fullName', 'email', 'phone', 'location', 'linkedin', 'github', 'website'];
+const onAts = u => { try { const x = new URL(u); return x.protocol === 'https:' && ATS.some(p => x.origin === new URL(p.replace('*', '')).origin); } catch { return false; } };
+const live = (fills, now = Date.now()) => Object.fromEntries(Object.entries(fills || {}).filter(([, r]) => r?.validUntil > now));
+async function handoff(r) {
+  const err = handoffError(r);
+  if (err) throw new Error(`Handoff refused: ${err}`);
+  const rec = {
+    jobId: cap(r.jobId, 200), company: cap(r.company, 120), title: cap(r.title, 200), formUrl: onAts(r.formUrl) ? cap(r.formUrl, 500) : '',
+    fields: Object.fromEntries(FIELDS.map(k => [k, cap(r.fields?.[k])])), resumeHash: cap(r.resumeHash, 64), validUntil: r.validUntil,
+    pdf: { name: cap(r.pdf.name, 120).replace(/[^\w .()-]/g, '') || 'resume.pdf', base64: r.pdf.base64, sha256: cap(r.pdf.sha256, 64) }, at: Date.now(),
+  };
+  const fills = live(await get('fills'));
+  fills[rec.jobId] = rec;
+  await chrome.storage.local.set({ fills });
+  return { staged: Object.keys(fills).length };
+}
+async function unstage({ jobId, all }) {
+  const fills = all ? {} : live(await get('fills'));
+  delete fills[String(jobId)];
+  await chrome.storage.local.set({ fills });
+  return true;
+}
+
 const ops = {
   ping: async () => { const s = await cachedStatus(); return { version: chrome.runtime.getManifest().version, ready: s.ready, provider: s.provider, account: s.claudeCode.email || '', plan: s.claudeCode.plan || '' }; },
   claude,
+  handoff,
+  unstage,
   // Side panel only:
   status: () => cachedStatus(true),
   setProvider: async ({ provider, model }) => { if (!['claude-code', 'api-key'].includes(provider)) throw new Error('Unknown provider'); await chrome.storage.local.set({ provider, ...(model ? { ccModel: model } : {}) }); return cachedStatus(true); },

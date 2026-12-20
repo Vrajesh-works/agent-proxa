@@ -28,3 +28,41 @@ $('s').onclick = async e => {
 };
 $('c-key').onclick = async e => { if (e.target.tagName === 'INPUT' || e.target.tagName === 'BUTTON') return; const s = await send('status'); if (s.hasKey) { await send('setProvider', { provider: 'api-key' }); render(); } };
 render().catch(e => ($('cc-st').textContent = e.message));
+
+// ---- Autofill (C6c). Handoffs come from the Proxa app (background.js); fill.js is loaded above for proxaSameForm. ----
+const ATS = chrome.runtime.getManifest().optional_host_permissions;
+const until = t => new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+const say = html => { $('fill-st').innerHTML = html; };
+async function fills() {
+  const { fills = {} } = await chrome.storage.local.get('fills');
+  return Object.values(fills).filter(r => r?.validUntil > Date.now()).sort((a, b) => b.at - a.at);
+}
+async function renderFills() {
+  const list = await fills();
+  if (!list.length) { $('fl').innerHTML = 'No approved resumes waiting. In the Proxa app, approve a resume, then click <b>Autofill</b>.'; return; }
+  $('fl').innerHTML = list.map((r, i) => `<div class="job"><b>${esc(r.title)}</b><span class="mut">${esc(r.company)}. Approval valid until ${esc(until(r.validUntil))}.</span>
+    <div class="row"><button data-fill="${i}">Fill this tab</button>${r.formUrl ? `<button class="sec" data-open="${i}">Open form</button>` : ''}</div></div>`).join('')
+    + '<p class="mut" style="margin-top:10px">Fill sets your name, email, phone, location and links from your master resume and attaches the approved resume. Some sites read the file as soon as it is attached. Proxa never submits: check every field, then submit the form yourself.</p>'
+    + '<button class="sec" id="fill-clear">Clear all</button>';
+  document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => chrome.tabs.create({ url: list[b.dataset.open].formUrl }));
+  document.querySelectorAll('[data-fill]').forEach(b => b.onclick = () => fillTab(list[b.dataset.fill]).catch(e => say(`<span class="bad">${esc(e.message)}</span>`)));
+  $('fill-clear').onclick = async () => { await chrome.storage.local.set({ fills: {} }); say(''); renderFills(); };
+}
+async function fillTab(r) {
+  // Chrome shows its own permission prompt the first time. It must be the first call after the click.
+  if (!(await chrome.permissions.request({ origins: ATS }))) return say('Proxa needs your permission for Greenhouse, Lever and Ashby forms before it can fill one.');
+  const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+  const rec = (await fills()).find(x => x.jobId === r.jobId);
+  if (!rec) { renderFills(); return say('That approval expired or was withdrawn. Approve the resume again in Proxa.'); }
+  if (!tab?.url || !globalThis.proxaSameForm(tab.url, rec.formUrl)) {
+    return say(`This tab is not the application form for <b>${esc(rec.title)}</b> at ${esc(rec.company)}. ${rec.formUrl ? 'Click Open form, then Fill.' : 'Proxa can fill Greenhouse, Lever and Ashby forms only.'}`);
+  }
+  await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['fill.js'] });
+  const [res] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: x => globalThis.proxaFill(x), args: [rec] });
+  const out = res?.result || { filled: [], left: 0 };
+  const fields = out.filled.filter(k => k !== 'resume').length, attached = out.filled.includes('resume');
+  say(`${fields ? `Filled ${fields} field${fields > 1 ? 's' : ''}` : 'Filled no fields (they were not empty or not recognized)'}${attached ? ` and attached <b>${esc(rec.pdf.name)}</b>` : '. No empty resume upload was found'}.`
+    + `${out.left ? ` <b>${out.left} required field${out.left > 1 ? 's' : ''}</b> left for you.` : ''} Filled fields are outlined in orange. Check the form, then submit it yourself.`);
+}
+chrome.storage.onChanged.addListener((c, area) => { if (area === 'local' && c.fills) renderFills(); });
+renderFills();

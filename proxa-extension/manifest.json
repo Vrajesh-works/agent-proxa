@@ -1,16 +1,23 @@
 {
   "manifest_version": 3,
   "name": "Proxa",
-  "version": "0.6.0",
-  "description": "Connects the Proxa web app to Claude (your own Claude Code sign-in or an API key). Opens no tabs, reads no pages, never applies, sends or posts.",
+  "version": "0.7.0",
+  "description": "Connects the Proxa web app to Claude, and fills job application forms with your approved resume when you click Fill. Never submits.",
   "minimum_chrome_version": "116",
   "permissions": [
     "storage",
     "sidePanel",
-    "nativeMessaging"
+    "nativeMessaging",
+    "scripting"
   ],
   "host_permissions": [
     "https://api.anthropic.com/*"
+  ],
+  "optional_host_permissions": [
+    "https://boards.greenhouse.io/*",
+    "https://job-boards.greenhouse.io/*",
+    "https://jobs.lever.co/*",
+    "https://jobs.ashbyhq.com/*"
   ],
   "background": {
     "service_worker": "background.js",
