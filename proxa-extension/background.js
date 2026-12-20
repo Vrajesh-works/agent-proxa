@@ -8,7 +8,7 @@ export const APP_ORIGINS = [['http://localhost:8080', '/'], ['https://vrajesh-wo
 const PAGE_OPS = new Set(['ping', 'claude', 'fetchJD', 'notify']);
 const fromApp = sender => { try { const u = new URL(sender.url); return APP_ORIGINS.some(([o, p]) => u.origin === o && u.pathname.startsWith(p)); } catch { return false; } };
 // fetchJD never opens loopback, private-network or single-label hosts (security review S6).
-export const privateHost = h => /^(localhost|.*\.local|.*\.internal|\[.*\]|0\.|10\.|127\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/i.test(h) || !h.includes('.');
+export const privateHost = raw => { const h = String(raw).toLowerCase().replace(/\.+$/, ''); return /^(localhost|.*\.local|.*\.internal|\[.*\]|0\.|10\.|127\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/i.test(h) || /\.(local|internal|localhost)$/.test(h) || !h.includes('.'); };
 
 chrome.action.onClicked.addListener(tab => chrome.sidePanel.open({ windowId: tab.windowId }));
 chrome.sidePanel.setPanelBehavior?.({ openPanelOnActionClick: true }).catch(() => {});
@@ -81,6 +81,9 @@ async function fetchJD({ url }) {
       chrome.tabs.onUpdated.addListener(l);
     });
     await new Promise(r => setTimeout(r, 1500));   // let client-rendered pages settle
+    // A public link may redirect to a private host: check where the tab ended up before reading it (S8).
+    const final = new URL((await chrome.tabs.get(tab.id)).url || 'about:blank');
+    if (!/^https?:$/.test(final.protocol) || privateHost(final.hostname)) throw new Error('Proxa only reads public job pages');
     const [{ result }] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: pageText });
     if (!result?.text || result.text.length < 200) throw new Error('Could not read a job description (login wall?). Paste it instead.');
     return result;

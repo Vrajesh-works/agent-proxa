@@ -1,59 +1,43 @@
-// Local accounts. Proxa has no server, so accounts live only in this browser:
-// the password is hashed (PBKDF2, 150k rounds) and only gates access on a shared computer.
-const K = 'proxa-users', S = 'proxa-session';
-export const DEMO = { name: 'Alex Rivera', email: 'demo@proxa.app', password: 'demo1234' };
+// Sign-in: Google (Google Identity Services) or the demo account. Proxa has no server, so this is identity for this
+// browser, not a security boundary: it picks whose data (IndexedDB proxa-<id>) the app opens. The Google ID token is
+// checked here (audience, issuer, expiry) but its signature is not verified, because there is no backend to do it.
+const S = 'proxa-session';
+const SESSION_DAYS = 30;
+export const DEMO = { id: 'demo', name: 'Alex Rivera', email: 'demo@proxa.app', demo: true };
 
-export const users = () => { try { return JSON.parse(localStorage.getItem(K) || '[]'); } catch { return []; } };
-const save = u => localStorage.setItem(K, JSON.stringify(u));
-const pub = u => u && ({ id: u.id, name: u.name, email: u.email, created: u.created, demo: !!u.demo });
-export const publicUsers = () => users().map(pub);
-export function current() {
-  let s = null; try { s = JSON.parse(localStorage.getItem(S) || sessionStorage.getItem(S) || 'null'); } catch {}
-  return pub(s && users().find(u => u.id === s.id));
+const b64url = s => decodeURIComponent([...atob(s.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(s.length / 4) * 4, '='))].map(c => '%' + c.charCodeAt(0).toString(16).padStart(2, '0')).join(''));
+export function decodeJwt(token) {
+  const parts = String(token || '').split('.');
+  if (parts.length !== 3) throw new Error('Not a Google sign-in token');
+  return JSON.parse(b64url(parts[1]));
 }
-function setSession(u, remember = true) {
-  localStorage.removeItem(S); sessionStorage.removeItem(S);
-  (remember ? localStorage : sessionStorage).setItem(S, JSON.stringify({ id: u.id, at: Date.now() }));
-}
-async function hash(pw, salt) {
-  const enc = new TextEncoder();
-  const key = await crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveBits']);
-  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: enc.encode(salt), iterations: 150000, hash: 'SHA-256' }, key, 256);
-  return [...new Uint8Array(bits)].map(b => b.toString(16).padStart(2, '0')).join('');
-}
-const norm = e => String(e || '').trim().toLowerCase();
-export function validate({ name, email, password }, signup) {
-  if (signup && !String(name || '').trim()) return 'Enter your name';
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(norm(email))) return 'Enter a valid email';
-  if (!password || (signup && password.length < 8)) return signup ? 'Use at least 8 characters for the password' : 'Enter your password';
+// Returns '' when the claims are acceptable, otherwise the reason.
+export function claimsError(p, clientId, now = Date.now()) {
+  if (!clientId) return 'Google sign-in is not set up (GOOGLE_CLIENT_ID is empty)';
+  if (p?.aud !== clientId) return 'Token was issued for a different app';
+  if (!['accounts.google.com', 'https://accounts.google.com'].includes(p.iss)) return 'Token was not issued by Google';
+  if (!(Number(p.exp) * 1000 > now)) return 'Token has expired. Sign in again';
+  if (!p.sub) return 'Token has no account id';
+  if (p.email && p.email_verified === false) return 'Google says this email is not verified';
   return '';
 }
-export async function signUp({ name, email, password, demo = false, remember = true }) {
-  const err = validate({ name, email, password }, true); if (err) throw new Error(err);
-  email = norm(email);
-  if (users().some(u => u.email === email)) throw new Error('An account with this email already exists on this browser. Sign in instead.');
-  const salt = crypto.randomUUID();
-  const u = { id: 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: name.trim(), email, salt, hash: await hash(password, salt), created: Date.now(), demo };
-  save([...users(), u]); setSession(u, remember); return pub(u);
+
+export function current() {
+  try {
+    const s = JSON.parse(localStorage.getItem(S) || 'null');
+    if (!s?.id) return null;
+    if (!s.demo && Date.now() - s.at > SESSION_DAYS * 864e5) { signOut(); return null; }
+    return s;
+  } catch { return null; }
 }
-export async function signIn(email, password, remember = true) {
-  const err = validate({ email, password }, false); if (err) throw new Error(err);
-  const u = users().find(x => x.email === norm(email));
-  if (!u) throw new Error('No account with that email on this browser.');
-  if (await hash(password, u.salt) !== u.hash) throw new Error('Wrong password.');
-  setSession(u, remember); return pub(u);
+const save = u => { localStorage.setItem(S, JSON.stringify({ ...u, at: Date.now() })); return current(); };
+
+// Keeps only what the app shows: the account id, name, email and picture. The token itself is not stored.
+export function signInWithGoogle(credential, clientId) {
+  const p = decodeJwt(credential);
+  const err = claimsError(p, clientId);
+  if (err) throw new Error(err);
+  return save({ id: 'g-' + p.sub, name: p.name || p.email, email: p.email || '', picture: p.picture || '', demo: false });
 }
-export async function changePassword(id, oldPw, newPw) {
-  if (!newPw || newPw.length < 8) throw new Error('Use at least 8 characters');
-  const all = users(); const u = all.find(x => x.id === id); if (!u) throw new Error('Account not found');
-  if (await hash(oldPw, u.salt) !== u.hash) throw new Error('Current password is wrong');
-  u.salt = crypto.randomUUID(); u.hash = await hash(newPw, u.salt); save(all);
-}
-export function updateName(id, name) { const all = users(); const u = all.find(x => x.id === id); if (u && name.trim()) { u.name = name.trim(); save(all); } }
-export const signOut = () => { localStorage.removeItem(S); sessionStorage.removeItem(S); };
-export function removeAccount(id) { save(users().filter(u => u.id !== id)); if (current()?.id === id) signOut(); }
-export async function demoLogin() {
-  const u = users().find(x => x.email === DEMO.email);
-  if (!u) return { user: await signUp({ ...DEMO, demo: true }), fresh: true };
-  return { user: await signIn(DEMO.email, DEMO.password), fresh: false };
-}
+export const demoLogin = () => save(DEMO);
+export const signOut = () => { localStorage.removeItem(S); globalThis.google?.accounts?.id?.disableAutoSelect?.(); };

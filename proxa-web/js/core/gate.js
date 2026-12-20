@@ -10,10 +10,13 @@ export async function sha256(s) {
   const d = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(s)));
   return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
-const jdOf = job => job.description || job.jd || '';
-const hashes = async ({ job, master, html }) => ({ resumeHash: await sha256(html), masterHash: await sha256(canonical(master)), jdHash: await sha256(jdOf(job)) });
+// The job is identified by id, company, title, url and description together (review R16), not the description alone.
+const jobOf = job => ({ id: job.id, company: job.company, title: job.title, url: job.url, description: job.description || job.jd || '' });
+const hashes = async ({ job, master, html }) => ({ resumeHash: await sha256(html), masterHash: await sha256(canonical(master)), jdHash: await sha256(canonical(jobOf(job))) });
 
 export async function makeProposal({ job, master, html, now = Date.now() }) {
+  if (typeof html !== 'string' || !html) throw new Error('Nothing to approve: the resume is empty.');
+  if (!jobOf(job).description) throw new Error('Nothing to approve against: the job has no description.');
   return { jobId: job.id, ...(await hashes({ job, master, html })), createdAt: now };
 }
 
@@ -24,8 +27,12 @@ export function decide(proposal, decision, at = Date.now()) {
 
 export async function check(d, current, now = Date.now()) {
   if (d?.decision !== 'approve') return { valid: false, reason: 'not-approved' };
-  if (!(now - d.at < MAX_AGE_MS)) return { valid: false, reason: 'expired' };
-  const h = await hashes(current), p = d.proposal;
+  const p = d.proposal;
+  if (!p || typeof p.resumeHash !== 'string' || !Number.isFinite(d.at) || !Number.isFinite(p.createdAt)) return { valid: false, reason: 'malformed' };
+  // Both the approval and the proposal it approved must be from the last 24 hours, and not from the future (R15).
+  const fresh = t => now - t >= 0 && now - t < MAX_AGE_MS;
+  if (!fresh(d.at) || !fresh(p.createdAt) || d.at < p.createdAt) return { valid: false, reason: 'expired' };
+  const h = await hashes(current);
   if (h.resumeHash !== p.resumeHash) return { valid: false, reason: 'resume-changed' };
   if (h.masterHash !== p.masterHash) return { valid: false, reason: 'master-changed' };
   if (h.jdHash !== p.jdHash) return { valid: false, reason: 'jd-changed' };
