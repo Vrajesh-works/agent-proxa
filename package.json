@@ -1,0 +1,12 @@
+{
+  "name": "proxa",
+  "private": true,
+  "type": "module",
+  "description": "Proxa: tailors a resume per matching job from your master resume, with a human gate.",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test tests/",
+    "serve": "node scripts/serve.js"
+  },
+  "license": "MIT"
+}
