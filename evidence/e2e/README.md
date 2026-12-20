@@ -21,6 +21,14 @@ The jobs are real public postings read live from the Greenhouse and Ashby boards
 | e2e-21-upload-check.png | The sample PDF (proxa-web/sample) uploaded: pdf.js read it in the page, the Replay model returned the master, and the source check found nothing missing |
 | e2e-16-home-mobile.png, e2e-18-run-mobile.png, e2e-19-jobs-mobile.png | Mobile layout |
 | e2e-22-landing.png, e2e-23-landing-mobile-dark.png | The landing page (light, full page; mobile, dark). Its board mock-up is labeled as sample data |
+| e2e-28-profile.png | C7: the Profile page with answers set (authorization, sponsorship, start date, salary, veteran) and the history autofill reads from the master |
+| e2e-29-sidepanel-drafts.png | C7: Draft answers. One draft passes and is kept; the other has an invented number and tool, is flagged, and cannot be kept as written |
+| e2e-30-form-filled.png | C7: the invented Acme form (`c7-form.html`) after Fill: contact, both experience blocks, education selects, profile questions, kept answers; how-did-you-hear, referrer, the picker and every checkbox left |
+| e2e-31-sidepanel-report.png, e2e-32-sidepanel-report-dark.png | C7: the report: fields filled, fields left by label, the click-only picker, required fields still empty |
+
+The C7 shots come from `autofill-everywhere-e2e.mjs` (log: `evidence/15-e2e-c7.txt`), with two test shims described at
+the top of that script. "Not allowed" under the Claude connection is one of them: the side panel is opened as a tab,
+and the extension refuses connection calls from tabs.
 
 Defects found while taking these, and fixed before the commit that added them:
 - The resume preview was laid out 1.25x wider than its frame (clipped on the right). An opaque-origin sandboxed iframe was

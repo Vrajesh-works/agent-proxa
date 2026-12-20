@@ -120,12 +120,13 @@ test('C6c classify reads Greenhouse, Lever and Ashby fields', () => {
   for (const [d, want] of cases) assert.equal(classify(d), want, JSON.stringify(d));
 });
 
-test('C6c classify never fills referral, reference, manager, preferred-name, company, school, cover letter or free text', () => {
+// C7 changed this test (2026-12-20): the user's own company and school are now filled from the master, and free-text
+// questions are classified as 'question' (filled only from a draft the user kept). See tests/autofill-everywhere.test.js.
+test('C6c classify never fills referral, reference, manager, preferred-name or cover-letter fields, checkboxes or unknown selects', () => {
   const never = [
     { label: 'Referrer email', type: 'email' }, { label: 'How did you hear about us?', type: 'text' }, { label: 'Emergency contact phone', type: 'tel' },
     { label: 'Reference name', type: 'text' }, { label: 'Name of your current manager', type: 'text' }, { label: 'Preferred first name', type: 'text' },
-    { label: 'Current company', name: 'org', type: 'text' }, { label: 'Name of school', type: 'text' }, { label: 'Cover Letter', id: 'cover_letter', type: 'file' },
-    { label: 'Why do you want to work at Acme?', tag: 'textarea' }, { label: 'I agree to the privacy notice', type: 'checkbox' },
+    { label: 'Cover Letter', id: 'cover_letter', type: 'file' }, { label: 'I agree to the privacy notice', type: 'checkbox' },
     { label: 'Country', type: 'select-one', tag: 'select' }, { label: 'First time applying?', type: 'radio' },
   ];
   for (const d of never) assert.equal(classify(d), null, JSON.stringify(d));

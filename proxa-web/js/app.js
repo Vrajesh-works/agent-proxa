@@ -18,6 +18,7 @@ import { renderResume, printable } from './core/render.js';
 import { makeProposal, decide, check, sha256, canonical, MAX_AGE_MS } from './core/gate.js';
 import { resumePdf } from './core/pdf.js';
 import { handoff, formUrl } from './core/handoff.js';
+import { profileFields, DECLINE } from './core/profile.js';
 import * as bridge from './bridge.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -34,7 +35,10 @@ const safeUrl = u => { try { const x = new URL(u); return /^https?:$/.test(x.pro
 
 function toast(msg, kind = '') {
   let box = $('.toasts'); if (!box) { box = document.createElement('div'); box.className = 'toasts'; box.setAttribute('role', 'status'); document.body.append(box); }
-  const t = document.createElement('div'); t.className = 'toast'; t.innerHTML = `${icon(kind === 'err' ? 'alert' : 'check')}<span>${esc(msg)}</span>`; box.append(t); setTimeout(() => t.remove(), 3600);
+  // The same message again (several quick saves) restarts the one on screen instead of stacking copies.
+  const last = box.lastElementChild;
+  if (last?.dataset.msg === `${kind}:${msg}`) { clearTimeout(last.timer); last.timer = setTimeout(() => last.remove(), 3600); return; }
+  const t = document.createElement('div'); t.className = 'toast'; t.dataset.msg = `${kind}:${msg}`; t.innerHTML = `${icon(kind === 'err' ? 'alert' : 'check')}<span>${esc(msg)}</span>`; box.append(t); t.timer = setTimeout(() => t.remove(), 3600);
 }
 function modal(title, body) {
   const s = document.createElement('div'); s.className = 'scrim';
@@ -146,7 +150,7 @@ async function jobPage(id) {
       </div>
       <div class="flex wrapf" style="margin-top:10px">
         <button class="btn grow" id="d-pdf" ${valid ? '' : 'disabled'} title="${valid ? 'Save this resume as a PDF file' : 'Approve first'}">${icon('download')}Download PDF</button>
-        <button class="btn grow" id="d-fill" ${valid && conn.extension && form ? '' : 'disabled'} title="${!valid ? 'Approve first' : !form ? 'Autofill works on Greenhouse, Lever and Ashby forms' : conn.extension ? 'Send to the Proxa extension and open the application form' : 'Install the Proxa extension to autofill'}">${icon('autofill')}Autofill</button>
+        <button class="btn grow" id="d-fill" ${valid && conn.extension ? '' : 'disabled'} title="${!valid ? 'Approve first' : !conn.extension ? 'Install the Proxa extension to autofill' : form ? 'Send to the Proxa extension and open the application form' : 'Send to the Proxa extension, then click Fill on the application form'}">${icon('autofill')}Autofill</button>
       </div>
       ${valid ? `<p class="hint" style="margin-top:10px">Autofill opens the application form. Click <b>Fill</b> in the Proxa side panel: it fills your contact details from your master and attaches this resume. Proxa never submits. You check the form and submit it yourself.</p>` : ''}
       <p class="hint" style="margin-top:10px">An approval is bound by SHA-256 to this exact resume, your master resume and this job posting. A change to any of them, or 24 hours, voids it.</p>
@@ -223,7 +227,7 @@ async function jobPage(id) {
   $('#d-fill') && ($('#d-fill').onclick = async () => {
     const c = await current();
     try {
-      const rec = await handoff({ ...c, decision: c.job.decision, pdf: resumePdf(c.master, c.job.tailored) });
+      const rec = await handoff({ ...c, decision: c.job.decision, pdf: resumePdf(c.master, c.job.tailored), answers: await db.kvGet('answers', {}), bannedWords: (await db.getSettings()).bannedWords });
       await bridge.call('handoff', rec, 10000);
       if (rec.formUrl) window.open(rec.formUrl, '_blank', 'noopener');
       toast(rec.formUrl ? 'Sent to the Proxa extension. On the form, open the side panel and click Fill.' : 'Sent to the Proxa extension. Open the application form, then click Fill in the side panel.');
@@ -430,6 +434,54 @@ function masterEditor(draft) {
   draw();
 }
 
+/* ---------------- application profile (C7a) ---------------- */
+// Answers an application asks that a resume cannot hold. Stored in this browser only; sent to the extension with each
+// Autofill handoff. Self-identification defaults to declining; nothing here is ever guessed.
+const YN = [['', 'Not set'], ['yes', 'Yes'], ['no', 'No']];
+const SELF = [['decline', 'Decline to answer'], ['yes', 'Yes'], ['no', 'No']];
+const PROFILE_QS = [
+  ['Work eligibility', 'Asked on most US applications.', [
+    ['authorized', 'Are you legally authorized to work in the country of the job?', YN],
+    ['sponsorship', 'Will you now or in the future need visa sponsorship?', YN],
+    ['relocate', 'Are you willing to relocate?', YN]]],
+  ['Availability and pay', 'Typed into the form as you write them here.', [
+    ['availableDate', 'Earliest start date', 'e.g. January 2027'],
+    ['salary', 'Salary expectation', 'e.g. $120,000']]],
+  ['Voluntary self-identification', 'Each one stays "Decline to answer" until you change it.', [
+    ['gender', 'Gender', [['decline', 'Decline to answer'], ['Female', 'Female'], ['Male', 'Male'], ['Non-binary', 'Non-binary']]],
+    ['race', 'Race or ethnicity', [['decline', 'Decline to answer'], ...['American Indian or Alaska Native', 'Asian', 'Black or African American', 'Native Hawaiian or Other Pacific Islander', 'White', 'Two or More Races'].map(x => [x, x])]],
+    ['hispanic', 'Hispanic or Latino', SELF],
+    ['veteran', 'Protected veteran', SELF],
+    ['disability', 'Disability', SELF]]],
+];
+const monthYear = s => s?.year ? (s.month ? `${String(s.month).padStart(2, '0')}/${s.year}` : String(s.year)) : '';
+async function profile() {
+  const answers = await db.kvGet('answers', {}), m = await getMaster();
+  const field = ([k, label, how]) => Array.isArray(how)
+    ? `<label class="f" for="p-${k}">${esc(label)}</label><select id="p-${k}" data-pk="${k}">${how.map(([v, t]) => `<option value="${esc(v)}" ${(answers[k] ?? (how === YN ? '' : DECLINE)) === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`
+    : `<label class="f" for="p-${k}">${esc(label)}</label><input id="p-${k}" data-pk="${k}" value="${esc(answers[k] || '')}" placeholder="${esc(how)}" maxlength="200" autocomplete="off">`;
+  const p = m ? profileFields(m, answers) : null;
+  const dates = e => e.start.year ? `${monthYear(e.start)} to ${e.current ? 'present' : monthYear(e.end) || '?'}` : `<span class="pf-warn">"${esc(e.dates || 'no dates')}" is kept as written; date fields are left for you</span>`;
+  view.innerHTML = `<div class="fade"><div class="head"><div><h1>Application profile</h1><p class="lead">The questions an application asks that a resume cannot answer. Autofill uses them only when you click Fill in the extension, and you still press Submit.</p></div></div>
+  <div class="grid-2"><div style="display:flex;flex-direction:column;gap:16px">
+    ${PROFILE_QS.map(([h, hint, qs]) => `<div class="card"><div class="card-h"><h3>${esc(h)}</h3></div><div class="card-b" style="padding-top:0">${qs.map(field).join('')}<div class="hint">${esc(hint)}</div></div></div>`).join('')}
+  </div><div style="display:flex;flex-direction:column;gap:16px">
+    <div class="card"><div class="card-h"><h3>From your master resume</h3><a class="btn sm" href="#/master">${icon('file')}Master resume</a></div><div class="card-b">
+      ${p ? `<p class="t2" style="font-size:13px">${esc([p.fullName, p.email, p.phone, p.location, p.linkedin, p.github, p.website].filter(Boolean).join(' | '))}</p>
+      ${[...p.experience.map(e => [e.title, e.company, e]), ...p.education.map(e => [e.degree, e.school, e])].map(([a, b, e]) => `<div class="pf-row"><b>${esc(a)}, ${esc(b)}</b><span>${dates(e)}</span></div>`).join('')}
+      <div class="hint">Autofill fills the experience and education sections a form already shows, in this order. It never adds a section.</div>`
+      : '<p class="t2" style="font-size:13px">Confirm your master resume first. Your name, history and dates come only from it.</p>'}
+    </div></div>
+    <div class="card"><div class="card-h"><h3>How it is used</h3></div><div class="card-b"><p class="t2" style="font-size:13px">Saved in this browser only, and sent to the Proxa extension with each resume you send to Autofill. On a form, Proxa picks an option only when exactly one matches your answer; otherwise it leaves the question for you. It never ticks a checkbox. Changes apply to the next resume you send.</p></div></div>
+  </div></div></div>`;
+  // One copy for the page, written whole on each change, so two quick edits cannot overwrite each other.
+  const current = { ...answers };
+  $$('[data-pk]').forEach(el => el.onchange = async () => {
+    current[el.dataset.pk] = el.value.trim().slice(0, 200);
+    await db.kvSet('answers', { ...current }); toast('Saved');
+  });
+}
+
 /* ---------------- settings ---------------- */
 async function settings() {
   const s = await db.getSettings(), c = await refreshConn(), u = auth.current();
@@ -559,7 +611,7 @@ async function route() {
   $$('.nav[data-n]').forEach(a => a.classList.toggle('on', a.dataset.n === (page === 'job' ? 'jobs' : page || 'home')));
   window.scrollTo(0, 0);
   if (page === 'job') return jobPage(decodeURIComponent(arg || ''));
-  ({ home, jobs, run: runPage, master, settings }[page] || home)();
+  ({ home, jobs, run: runPage, master, profile, settings }[page] || home)();
 }
 window.addEventListener('hashchange', route);
 // Test hook: #/...?demo=1 signs in as the demo user.

@@ -51,14 +51,24 @@ The jobs are real public postings read live. In the demo you can:
 
 ## Autofill an application form
 
-Works on Greenhouse, Lever and Ashby forms, with the extension loaded (step 1 above; the connector is not needed).
+Works on any https application form, with the extension loaded (step 1 above). Draft answers also needs Claude
+(the connector, or an API key in the side panel).
 
-1. On an approved job, click **Autofill**. Proxa hands the extension your contact details and the approved PDF, then
-   opens the job's application form.
-2. Open the Proxa side panel on that tab. It shows what it will fill; **View resume** opens the exact PDF.
-3. Click **Fill this tab**. The first time, Chrome asks to allow Proxa on these three job sites. Proxa fills only empty
-   contact fields and attaches the resume, outlines what it filled, and tells you how many required fields are left.
-4. Answer the rest yourself, check every field, and submit the form yourself. Proxa never submits.
+1. Once, on the app's **Profile** page, answer what a resume cannot: work authorization, sponsorship, relocation, start
+   date, salary, and the voluntary self-identification questions (each stays "Decline to answer" until you change it).
+2. On an approved job, click **Autofill**. Proxa hands the extension the approved PDF, your contact details, history and
+   Profile answers, and opens the form when it knows the address (Greenhouse, Lever, Ashby). Otherwise open the job's
+   application form yourself.
+3. Open the Proxa side panel on that tab. It shows what it will fill; **View resume** opens the exact PDF. The first
+   click asks Chrome to allow Proxa on https sites; Proxa reads a page only when you click.
+4. Optional: click **Draft answers**. Claude drafts the open questions on the page from your master resume only, and
+   each draft goes through the truthfulness check. A flagged draft cannot be kept until you rewrite it. Keep the ones
+   you want.
+5. Click **Fill this tab**. Proxa checks the page is the job's form (or names the job's company), fills only empty
+   fields (contact, each experience and education section the form shows, your Profile answers and kept answers),
+   picks an option only when exactly one matches, never ticks a checkbox, attaches the resume, outlines what it filled,
+   and lists what it left for you.
+6. Answer the rest yourself, check every field, and submit the form yourself. Proxa never submits.
 
 Google sign-in needs a Google OAuth client ID in `proxa-web/js/config.js` (Google Cloud Console, Credentials, OAuth
 client ID, Web application, authorized JavaScript origins `http://localhost:8080` and `https://proxafor.me`). Without one,

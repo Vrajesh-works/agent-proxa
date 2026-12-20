@@ -102,6 +102,17 @@ export function checkTailored(t, master, { bannedWords = '' } = {}) {
   return { ok: !problems.length, problems };
 }
 
+// C7c: an answer Claude drafted for a free-text question on an application form. It is checked against the whole master
+// plus `extra` (the user's profile answers and the job's company and title), so it may name the employer it is written
+// for, but no number, tool, skill or employer the master does not hold.
+export function checkAnswer(text, master, { extra = '', bannedWords = '' } = {}) {
+  const problems = [];
+  const add = (rule, where, detail) => problems.push({ rule, where, detail });
+  const source = `${masterText(master)}\n${extra}\nI`;   // answers are first person; resume bullets never are
+  checkText(text, 'answer', source, vocabOf(source), bannedList(bannedWords), add);
+  return { ok: !problems.length, problems };
+}
+
 // Review R40: the master itself comes from a model reading the upload. Every number and technical term in the master
 // must appear in the uploaded text; anything else is shown to the user before they confirm the master.
 export function checkMasterSource(master, rawText) {

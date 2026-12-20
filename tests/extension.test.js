@@ -5,7 +5,10 @@ import { readFileSync } from 'node:fs';
 
 const stub = new Proxy(function () {}, { get: (t, k) => (k === 'then' ? undefined : stub), apply: () => stub });
 globalThis.chrome = stub;
-const { fromApp, PAGE_OPS, ATS, handoffError, pdfIntact, MAX_PDF } = await import('../proxa-extension/background.js');
+const { fromApp, PAGE_OPS, ATS, handoffError, pdfIntact, MAX_PDF, cleanProfile, cleanFacts } = await import('../proxa-extension/background.js');
+const { MASTER, JOB } = await import('./fixtures.js');
+const { profileFields } = await import('../proxa-web/js/core/profile.js');
+const plain = x => JSON.parse(JSON.stringify(x));
 
 // S12 (2026-12-20): the hosted github.io copy is never trusted. vrajesh-works.github.io is one origin shared by every
 // Pages site of that account, so any of them could script a same-origin frame of the app and drive the extension.
@@ -16,12 +19,14 @@ test('S1 only the Proxa app origins may call page ops', () => {
 });
 // C6c changed this test (2026-12-20): it used to forbid running scripts in pages. Autofill needs `scripting`, but
 // job sites stay optional permissions the user grants in Chrome's own prompt; the only standing host is the Claude API.
-test('C6c the extension has standing access only to the Claude API; job sites only through optional permissions', () => {
+// C7b changed it again (2026-12-20): the optional permission covers any https site, requested at the user's first click
+// on Fill or Draft answers. Standing access is still the Claude API only, and there is still no content script on job sites.
+test('C7b the extension has standing access only to the Claude API; job sites only through optional permissions', () => {
   const m = JSON.parse(readFileSync(new URL('../proxa-extension/manifest.json', import.meta.url)));
   assert.deepEqual(m.permissions.sort(), ['nativeMessaging', 'scripting', 'sidePanel', 'storage']);
   assert.deepEqual(m.host_permissions, ['https://api.anthropic.com/*']);
-  assert.deepEqual(m.optional_host_permissions, ATS);
-  assert.deepEqual(ATS, ['https://boards.greenhouse.io/*', 'https://job-boards.greenhouse.io/*', 'https://jobs.lever.co/*', 'https://jobs.ashbyhq.com/*']);
+  assert.deepEqual(m.optional_host_permissions, ['https://*/*']);
+  assert.deepEqual(ATS, ['https://boards.greenhouse.io/*', 'https://job-boards.greenhouse.io/*', 'https://jobs.lever.co/*', 'https://jobs.ashbyhq.com/*'], 'the hosts whose formUrl the extension trusts (C6b)');
   assert.deepEqual(m.content_scripts.flatMap(c => c.matches), ['http://localhost:8080/*', 'https://proxafor.me/*']);
   assert.deepEqual([...PAGE_OPS].sort(), ['claude', 'handoff', 'ping', 'unstage']);
   const bridgeOps = readFileSync(new URL('../proxa-extension/bridge.js', import.meta.url), 'utf8').match(/OPS = new Set\(\[([^\]]*)\]/)[1];
@@ -48,4 +53,26 @@ test('C6c the extension refuses a handoff whose PDF does not match its SHA-256',
   assert.equal(await pdfIntact({ base64: b64, sha256: sha.replace(/^./, c => (c === '0' ? '1' : '0')) }), false);
   assert.equal(await pdfIntact({ base64: btoa('%PDF-1.4 swapped'), sha256: sha }), false);
   assert.equal(await pdfIntact({ base64: b64 }), false);
+});
+
+// C7c: what the extension stores for drafting and filling is rebuilt from known fields with caps, never kept as sent.
+test('C7c the stored profile and facts keep known fields only, capped', () => {
+  const p = profileFields(MASTER, { authorized: 'yes', salary: '$120,000' });
+  assert.deepEqual(plain(cleanProfile(p)), plain(p), 'a real profile passes through unchanged');
+  const bad = cleanProfile({ ...p, evil: '<script>', salary: 'x'.repeat(999), experience: [{ company: 'A', start: { month: 13, year: 2026 }, end: { month: 2, year: '2027' }, current: 'yes', extra: 1 }], skills: 'Python' });
+  assert.ok(!('evil' in bad));
+  assert.equal(bad.salary.length, 200);
+  assert.deepEqual(plain(bad.experience), [{ company: 'A', title: '', location: '', dates: '', start: { year: 2026 }, end: { month: 2 }, current: false }]);
+  assert.deepEqual(bad.skills, []);
+  assert.equal(cleanProfile(null).experience.length, 0);
+
+  const f = cleanFacts({ master: MASTER, job: { title: JOB.title, company: JOB.company, description: JOB.description } });
+  assert.deepEqual(plain(f.master), plain(MASTER), 'a real master passes through unchanged');
+  assert.deepEqual(plain(f.job), { title: JOB.title, company: JOB.company, description: JOB.description });
+  const g = cleanFacts({ master: { ...MASTER, extra: 1, experience: [{ id: 'e1', company: 'A', bullets: [{ id: 'b', text: 'y'.repeat(5000), more: 1 }] }] }, job: { description: 'd'.repeat(50000) } });
+  assert.ok(!('extra' in g.master));
+  assert.equal(g.master.experience[0].bullets[0].text.length, 1000);
+  assert.ok(!('more' in g.master.experience[0].bullets[0]));
+  assert.equal(g.job.description.length, 20000);
+  assert.deepEqual(plain(cleanFacts(undefined).master.experience), []);
 });

@@ -239,3 +239,10 @@ table.tbl{width:100%;border-collapse:separate;border-spacing:0}
   .demo-bar{flex-wrap:wrap}.demo-bar .grow{flex:1 1 calc(100% - 40px)}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+/* Application profile (C7a) */
+.pf-row{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--border);font-size:13px}
+.pf-row:first-of-type{margin-top:10px}
+.pf-row b{font-weight:600;min-width:0}
+.pf-row span{color:var(--text-3);text-align:right;flex:none;max-width:55%}
+.pf-row .pf-warn{color:var(--wait)}

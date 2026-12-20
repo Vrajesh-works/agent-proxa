@@ -9,7 +9,7 @@
   --bg:#f7f6f3;--surface:#fff;--subtle:#efede8;--border:#e3e0d9;--border-strong:#cfcbc1;
   --text:var(--ink);--text-2:#4e4b45;--text-3:#6b675f;
   --link:var(--vermilion-deep);--pri:var(--ink);--pri-hover:#3a3935;--on-pri:#fff;
-  --good:#22704a;--good-bg:#e2f0e7;--bad:#b0263d;--bad-bg:#f8e3e6;
+  --good:#22704a;--good-bg:#e2f0e7;--bad:#b0263d;--bad-bg:#f8e3e6;--wait:#8a5a00;--wait-bg:#f7ecd3;
   --shadow:0 1px 2px rgba(29,29,27,.05),0 6px 20px -12px rgba(29,29,27,.16);
   --focus:0 0 0 2px var(--bg),0 0 0 4px var(--vermilion-deep);
 }
@@ -17,7 +17,7 @@
   --bg:#141413;--surface:#1d1d1b;--subtle:#252523;--border:#31302c;--border-strong:#47453f;
   --text:#f5f4f0;--text-2:#c9c6bd;--text-3:#a19d93;
   --link:#ff8a6b;--pri:#f5f4f0;--pri-hover:#dcd9d1;--on-pri:#1d1d1b;
-  --good:#7fd19c;--good-bg:#17301f;--bad:#f38c9b;--bad-bg:#3a1820;
+  --good:#7fd19c;--good-bg:#17301f;--bad:#f38c9b;--bad-bg:#3a1820;--wait:#f0b951;--wait-bg:#33280f;
   --shadow:0 1px 2px rgba(0,0,0,.5),0 10px 24px -12px rgba(0,0,0,.7);
   --focus:0 0 0 2px var(--bg),0 0 0 4px #ff8a6b;
 }}
@@ -78,10 +78,11 @@ button.sec:hover{background:var(--subtle);border-color:var(--border-strong)}
 button:disabled{opacity:.5;cursor:not-allowed}
 
 /* Status words written by sidepanel.js. */
-.ok,.bad{display:inline-flex;align-items:center;gap:7px;font-weight:600}
-.ok{color:var(--good)}.bad{color:var(--bad)}
-.ok::before,.bad::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 0 3px var(--good-bg)}
+.ok,.bad,.warn{display:inline-flex;align-items:baseline;gap:7px;font-weight:600}
+.ok{color:var(--good)}.bad{color:var(--bad)}.warn{color:var(--wait)}
+.ok::before,.bad::before,.warn::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 0 3px var(--good-bg)}
 .bad::before{box-shadow:0 0 0 3px var(--bad-bg)}
+.warn::before{box-shadow:0 0 0 3px var(--wait-bg)}
 
 /* Approved resumes waiting to be filled. */
 #fl{margin-top:2px}
@@ -91,6 +92,27 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .job .mut{display:block;margin:2px 0 0}
 .job .row{display:flex;flex-wrap:wrap}
 #fl > p.mut{margin-top:12px;padding-top:12px;border-top:1px solid var(--border)}
+/* Draft answers (C7c): one question, its draft, the check's verdict, and Keep. */
+.drafts:not(:empty){margin-top:4px}
+.drafts > p.mut{margin-top:10px}
+.draft{margin-top:14px}
+.draft > label:first-child{display:block;margin-bottom:6px;font-size:12.5px;font-weight:600;color:var(--text-2);line-height:1.4}
+textarea{display:block;width:100%;min-height:96px;padding:9px 12px;border-radius:10px;border:1px solid var(--border-strong);background:var(--bg);color:inherit;font:inherit;line-height:1.5;resize:vertical}
+textarea:focus{outline:0;border-color:var(--text)}
+.chk{margin:6px 0 0;font-size:12.5px;line-height:1.45}
+.chk:empty{display:none}
+.chk .ok::before,.chk .bad::before,.chk .warn::before{transform:translateY(-1px)}
+.keep{display:inline-flex;align-items:center;gap:8px;margin-top:8px;font-size:13px;font-weight:600;color:var(--text);cursor:pointer}
+.keep input{width:16px;height:16px;margin:0;padding:0;accent-color:var(--pri);cursor:inherit}
+.keep input:focus-visible{outline:0;box-shadow:var(--focus)}
+.keep:has(input:disabled){color:var(--text-3);cursor:not-allowed}
+
+/* Fill report (C7e). */
+#fill-st p + p,#fill-st ul + p,#fill-st details + p{margin-top:8px}
+#fill-st .sub{margin-top:10px;font-size:12.5px;font-weight:600;color:var(--text-2)}
+#fill-st ul.rep{margin:4px 0 0;padding-left:18px;color:var(--text-2);font-size:12.5px}
+#fill-st details{margin-top:8px}
+#fill-st summary{cursor:pointer;font-size:12.5px;font-weight:600;color:var(--text-2)}
 #fill-st:not(:empty){margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--subtle);color:var(--text);font-size:13px}
 
 .open{display:flex;align-items:center;justify-content:center;gap:8px;height:42px;margin-top:20px;border-radius:999px;background:var(--pri);color:var(--on-pri);font-weight:600;text-decoration:none;transition:background .15s}

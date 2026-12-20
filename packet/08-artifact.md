@@ -32,5 +32,5 @@ Then http://localhost:8080/, **Try the demo**. The record of a clean-clone run i
 | Find and tailor | Criteria (titles, words to rule out, location, how recent, years, boards, minimum shared skills) and run limits; Run with a live step log and the stop reason; past runs with their policy log |
 | Jobs | Filter by To review, Approved, Check failed, Refused, Deferred, Skipped |
 | Job page | The resume, where each line came from, the job text, the raw model output; Approve, Refuse, Defer; Download PDF and Autofill only while the approval holds |
-| Extension side panel | Autofill: each approved resume handed off, with what Fill will enter, View resume, Open form, and Fill this tab (Greenhouse, Lever and Ashby forms; never submits). Below that, how Proxa reaches Claude |
+| Extension side panel | Autofill: each approved resume handed off, with what Fill will enter, View resume, Open form, and Draft answers, and Fill this tab (any https application form; never submits), then a report of what it filled and left. The app's Profile page holds the answers a resume cannot. Below that, how Proxa reaches Claude |
 | Settings | Claude or the Replay model; seeded fabrication switch; banned words; forget seen jobs; theme; sign out; delete all data |

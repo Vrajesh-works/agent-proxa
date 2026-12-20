@@ -14,7 +14,8 @@ Drafted by Claude (Opus 5.5) on 2026-12-20; Vrajesh checks it against what they 
 | Autofill (contract C6, `core/pdf.js`, `core/handoff.js`, `proxa-extension/fill.js`, side panel, `tests/autofill.test.js`, `tests/forms/application-form.html`) | Claude (Opus 5.5), 2026-12-20, from Vrajesh's decision. Helvetica glyph widths in `pdf.js` are Adobe's published standard font metrics |
 | Packet documents 01 to 08, README, this file, `eval/README.md`, `controlled-failure/PREDICTION.md` (draft) | Drafted by Claude, each marked as such; Vrajesh reviews and edits |
 | FRICTIONAL.md, SIGNOFF.md, the audit judgments and predictions, STRANGER-RUN.md, the transfer decision, the gate decisions, the human labels, the demo narration | Vrajesh, in their own words |
-| E2E screenshots (`evidence/e2e/`) and the autofill extension check (`evidence/11-autofill-e2e.txt`) | Taken by Claude driving Playwright, 2026-12-20 |
+| Autofill everywhere (contract C7, `core/profile.js`, `checkAnswer` in `core/trace.js`, `proxa-extension/core/trace.js` (a copy), `fill.js`, side panel Draft answers, the app's Profile page, `tests/autofill-everywhere.test.js`, `evidence/e2e/c7-form.html`, `evidence/e2e/autofill-everywhere-e2e.mjs`) | Claude (Opus 5.5), 2026-12-20, from Vrajesh's decision to work like a full job autofill while he keeps pressing Submit. The fixture form is invented, not copied from any site |
+| E2E screenshots (`evidence/e2e/`) the autofill extension check (`evidence/11-autofill-e2e.txt`) and the C7 run (`evidence/15-e2e-c7.txt`) | Taken by Claude driving Playwright, 2026-12-20 |
 | Visual redesign of the landing page, app and extension side panel on Vrajesh's brand (`proxa-web/index.html`, `css/landing.css`, `js/landing.js`, `css/style.css`, `proxa-extension/sidepanel.*`), and the landing screenshots in `proxa-web/media/` (demo account, taken with Playwright) | Claude (Opus 5.5), 2026-12-20, from Vrajesh's brand kit and instruction |
 
 ## Third-party code and assets

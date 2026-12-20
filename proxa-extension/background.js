@@ -1,5 +1,5 @@
 // Proxa service worker: Claude calls (your Claude Code through the Proxa Connector, or an API key), and holding the
-// approved handoffs the side panel fills forms from (C6c). It reads no pages and never submits, applies or sends.
+// approved handoffs the side panel fills forms from (C6c, C7). It reads no pages and never submits, applies or sends.
 const get = async k => (await chrome.storage.local.get(k))[k];
 
 // Only the Proxa web app may call the page ops, and only these (security review S1, 2026-12-20).
@@ -81,6 +81,36 @@ export async function pdfIntact(pdf) {
 const cap = (v, n = 300) => String(v ?? '').slice(0, n);
 const FIELDS = ['firstName', 'lastName', 'fullName', 'email', 'phone', 'location', 'linkedin', 'github', 'website'];
 const onAts = u => { try { const x = new URL(u); return x.protocol === 'https:' && ATS.some(p => x.origin === new URL(p.replace('*', '')).origin); } catch { return false; } };
+// C7c: the profile autofill uses, and the facts Draft answers checks against (core/profile.js, core/handoff.js).
+const ANSWER_KEYS = ['authorized', 'sponsorship', 'relocate', 'availableDate', 'salary', 'gender', 'race', 'hispanic', 'veteran', 'disability'];
+const list = (v, n) => Array.isArray(v) ? v.slice(0, n) : [];
+const int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi ? v : undefined;
+const ym = s => Object.fromEntries([['month', int(s?.month, 1, 12)], ['year', int(s?.year, 1900, 2100)]].filter(([, v]) => v !== undefined));
+const span = e => ({ dates: cap(e?.dates, 60), start: ym(e?.start), end: ym(e?.end), current: e?.current === true });
+export function cleanProfile(p) {
+  const out = Object.fromEntries(FIELDS.map(k => [k, cap(p?.[k])]));
+  out.experience = list(p?.experience, 30).map(e => ({ company: cap(e?.company, 120), title: cap(e?.title, 200), location: cap(e?.location, 120), ...span(e) }));
+  out.education = list(p?.education, 10).map(e => ({ school: cap(e?.school, 160), degree: cap(e?.degree, 160), ...span(e) }));
+  out.skills = list(p?.skills, 200).map(x => cap(x, 80));
+  for (const k of ['company', 'title', 'school', 'degree', ...ANSWER_KEYS]) if (p?.[k]) out[k] = cap(p[k], 200);
+  return out;
+}
+// Only the string fields a master has (core/master.js), so the extension's check reads the same text the app's does.
+const pick = (o, keys, n) => Object.fromEntries(keys.filter(k => typeof o?.[k] === 'string').map(k => [k, o[k].slice(0, n)]));
+const bullets = b => list(b, 40).map(x => pick(x, ['id', 'text'], 1000));
+export function cleanFacts(f) {
+  const m = f?.master;
+  return {
+    master: {
+      ...pick(m, ['name', 'email', 'phone', 'location', 'links'], 300), ...pick(m, ['summary'], 2000),
+      skills: list(m?.skills, 200).map(x => cap(x, 80)),
+      experience: list(m?.experience, 30).map(e => ({ ...pick(e, ['id', 'company', 'title', 'dates', 'location'], 200), bullets: bullets(e?.bullets) })),
+      projects: list(m?.projects, 30).map(e => ({ ...pick(e, ['id', 'name', 'stack'], 200), bullets: bullets(e?.bullets) })),
+      education: list(m?.education, 10).map(e => pick(e, ['school', 'degree', 'dates'], 200)),
+    },
+    job: { title: cap(f?.job?.title, 200), company: cap(f?.job?.company, 120), description: cap(f?.job?.description, 20000) },
+  };
+}
 const live = (fills, now = Date.now()) => Object.fromEntries(Object.entries(fills || {}).filter(([, r]) => r?.validUntil > now));
 async function handoff(r) {
   const err = handoffError(r);
@@ -90,8 +120,10 @@ async function handoff(r) {
     jobId: cap(r.jobId, 200), company: cap(r.company, 120), title: cap(r.title, 200), formUrl: onAts(r.formUrl) ? cap(r.formUrl, 500) : '',
     fields: Object.fromEntries(FIELDS.map(k => [k, cap(r.fields?.[k])])), resumeHash: cap(r.resumeHash, 64), validUntil: r.validUntil,
     pdf: { name: cap(r.pdf.name, 120).replace(/[^\w .()-]/g, '') || 'resume.pdf', base64: r.pdf.base64, sha256: cap(r.pdf.sha256, 64) }, at: Date.now(),
+    profile: cleanProfile(r.profile), facts: cleanFacts(r.facts), bannedWords: cap(r.bannedWords, 2000),
   };
   const fills = live(await get('fills'));
+  rec.answers = fills[rec.jobId]?.answers || {};   // answers the user kept for this job survive a new approval
   fills[rec.jobId] = rec;
   await chrome.storage.local.set({ fills });
   return { staged: Object.keys(fills).length };
