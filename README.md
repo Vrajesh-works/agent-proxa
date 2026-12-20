@@ -61,12 +61,11 @@ Works on Greenhouse, Lever and Ashby forms, with the extension loaded (step 1 ab
 4. Answer the rest yourself, check every field, and submit the form yourself. Proxa never submits.
 
 Google sign-in needs a Google OAuth client ID in `proxa-web/js/config.js` (Google Cloud Console, Credentials, OAuth
-client ID, Web application, authorized JavaScript origins `http://localhost:8080`, `https://vrajesh-works.github.io` and, once the domain is live, `https://proxafor.me`). Without one,
+client ID, Web application, authorized JavaScript origins `http://localhost:8080` and `https://proxafor.me`). Without one,
 the sign-in screen says so and the demo still works.
 
-The hosted copy at https://vrajesh-works.github.io/agent-proxa/ runs the demo with the Replay model. The extension
-does not connect to it (a shared github.io origin is never trusted, S12), so Claude and autofill need the local copy
-(`npm run serve`), or https://proxafor.me once that domain is live.
+The hosted copy is https://proxafor.me/ (GitHub Pages). It runs the demo with no install; with the extension it
+also connects to Claude and autofills, like the local copy. The extension never trusts the shared github.io origin (S12).
 
 ## Evaluation and evidence
 

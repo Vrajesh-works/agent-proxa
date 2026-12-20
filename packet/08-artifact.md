@@ -6,7 +6,7 @@ Drafted by Claude (Opus 5.5) on 2026-12-20; Vrajesh reviews it.
 connector (`proxa-connector/`), in this repository.
 
 - How to run it from a fresh clone, with and without Claude: [README](../README.md#run-it-5-minutes-no-claude-needed)
-- Hosted copy (static, GitHub Pages): https://vrajesh-works.github.io/agent-proxa/ (the domain proxafor.me is set up but not live yet; repository: https://github.com/Vrajesh-works/agent-proxa). The extension does not work with this copy (S12 in the audit note): there it runs the demo with the Replay model. Claude and autofill need the local copy (`npm run serve`) or proxafor.me
+- Hosted copy (static, GitHub Pages): https://proxafor.me/ (repository: https://github.com/Vrajesh-works/agent-proxa). The old address https://vrajesh-works.github.io/agent-proxa/ redirects there; the extension never trusts that shared origin (S12 in the audit note)
 - The demo video: `DEMO.md` (link, file name and SHA-256; the video file is not in git)
 
 ## Fresh-clone check
