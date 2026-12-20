@@ -5,3 +5,5 @@ proxa-connector/host.bat
 proxa-connector/com.proxa.connector.json
 recordings/
 __pycache__/
+.impeccable/
+proxa-connector/host.sh
