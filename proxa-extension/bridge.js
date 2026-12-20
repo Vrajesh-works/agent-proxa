@@ -11,6 +11,3 @@ window.addEventListener('message', async e => {
     reply(r?.ok ? { ok: true, data: r.data } : { ok: false, error: r?.error || 'No response' });
   } catch (err) { reply({ ok: false, error: String(err.message || err) }); }
 });
-chrome.runtime.onMessage.addListener(m => {
-  if (m?.event) window.postMessage({ proxa: 'ext-event', name: m.event, data: m.data }, location.origin);
-});
