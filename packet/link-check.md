@@ -1,6 +1,6 @@
 # Link check
 
-`node scripts/check_links.js`, 2026-12-20T17:28:26.528Z: 185 relative links in 13 files, 6 broken.
+`node scripts/check_links.js`, 2026-12-20T17:51:24.274Z: 187 relative links in 13 files, 6 broken.
 
 | File | Link | Problem |
 |---|---|---|

@@ -64,6 +64,10 @@ Google sign-in needs a Google OAuth client ID in `proxa-web/js/config.js` (Googl
 client ID, Web application, authorized JavaScript origins `http://localhost:8080`, `https://vrajesh-works.github.io` and, once the domain is live, `https://proxafor.me`). Without one,
 the sign-in screen says so and the demo still works.
 
+The hosted copy at https://vrajesh-works.github.io/agent-proxa/ runs the demo with the Replay model. The extension
+does not connect to it (a shared github.io origin is never trusted, S12), so Claude and autofill need the local copy
+(`npm run serve`), or https://proxafor.me once that domain is live.
+
 ## Evaluation and evidence
 
 | Command | What it does |

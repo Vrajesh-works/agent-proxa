@@ -7,9 +7,11 @@ const stub = new Proxy(function () {}, { get: (t, k) => (k === 'then' ? undefine
 globalThis.chrome = stub;
 const { fromApp, PAGE_OPS, ATS, handoffError, pdfIntact, MAX_PDF } = await import('../proxa-extension/background.js');
 
+// S12 (2026-12-20): the hosted github.io copy is never trusted. vrajesh-works.github.io is one origin shared by every
+// Pages site of that account, so any of them could script a same-origin frame of the app and drive the extension.
 test('S1 only the Proxa app origins may call page ops', () => {
-  for (const url of ['http://localhost:8080/app/', 'https://proxafor.me/app/#/home', 'https://proxafor.me/', 'https://vrajesh-works.github.io/agent-proxa/app/']) assert.ok(fromApp({ url }), url);
-  for (const url of ['http://localhost:3000/', 'http://127.0.0.1:8080/', 'https://proxafor.me.evil.com/', 'http://proxafor.me/', 'https://www.evil.com/proxafor.me/', 'https://vrajesh-works.github.io/proxa/', 'https://vrajesh-works.github.io/agent-proxa-evil/', 'https://vrajesh-works.github.io/',
+  for (const url of ['http://localhost:8080/app/', 'https://proxafor.me/app/#/home', 'https://proxafor.me/']) assert.ok(fromApp({ url }), url);
+  for (const url of ['http://localhost:3000/', 'http://127.0.0.1:8080/', 'https://proxafor.me.evil.com/', 'http://proxafor.me/', 'https://www.evil.com/proxafor.me/', 'https://vrajesh-works.github.io/proxa/', 'https://vrajesh-works.github.io/', 'https://vrajesh-works.github.io/agent-proxa/app/',
     'https://evil.com/?x=http://localhost:8080/', 'not a url', undefined]) assert.ok(!fromApp({ url }), String(url));
 });
 // C6c changed this test (2026-12-20): it used to forbid running scripts in pages. Autofill needs `scripting`, but
@@ -20,7 +22,7 @@ test('C6c the extension has standing access only to the Claude API; job sites on
   assert.deepEqual(m.host_permissions, ['https://api.anthropic.com/*']);
   assert.deepEqual(m.optional_host_permissions, ATS);
   assert.deepEqual(ATS, ['https://boards.greenhouse.io/*', 'https://job-boards.greenhouse.io/*', 'https://jobs.lever.co/*', 'https://jobs.ashbyhq.com/*']);
-  assert.deepEqual(m.content_scripts.flatMap(c => c.matches), ['http://localhost:8080/*', 'https://proxafor.me/*', 'https://vrajesh-works.github.io/agent-proxa/*']);
+  assert.deepEqual(m.content_scripts.flatMap(c => c.matches), ['http://localhost:8080/*', 'https://proxafor.me/*']);
   assert.deepEqual([...PAGE_OPS].sort(), ['claude', 'handoff', 'ping', 'unstage']);
   const bridgeOps = readFileSync(new URL('../proxa-extension/bridge.js', import.meta.url), 'utf8').match(/OPS = new Set\(\[([^\]]*)\]/)[1];
   assert.deepEqual(bridgeOps.match(/'(\w+)'/g).map(s => s.slice(1, -1)).sort(), [...PAGE_OPS].sort());

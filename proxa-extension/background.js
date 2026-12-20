@@ -4,7 +4,7 @@ const get = async k => (await chrome.storage.local.get(k))[k];
 
 // Only the Proxa web app may call the page ops, and only these (security review S1, 2026-12-20).
 // localhost:8080 stays on purpose: the README's local run and the stranger run use it (unpacked extension, not a store build).
-export const APP_ORIGINS = [['http://localhost:8080', '/'], ['https://proxafor.me', '/'], ['https://vrajesh-works.github.io', '/agent-proxa/']];
+export const APP_ORIGINS = [['http://localhost:8080', '/'], ['https://proxafor.me', '/']];
 export const PAGE_OPS = new Set(['ping', 'claude', 'handoff', 'unstage']);
 // Job sites the side panel may fill, as optional host permissions the user grants in Chrome's prompt (manifest.json).
 export const ATS = ['https://boards.greenhouse.io/*', 'https://job-boards.greenhouse.io/*', 'https://jobs.lever.co/*', 'https://jobs.ashbyhq.com/*'];
