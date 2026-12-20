@@ -1,10 +1,10 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Proxa: tailored resumes with your own Claude plan</title>
-<meta name="description" content="Paste a job link. Proxa writes a tailored resume with your own Claude plan, scores it, checks it against your rules and tracks every application. Your data never leaves your browser.">
-<meta property="og:title" content="Proxa: your job search copilot"><meta property="og:description" content="Tailored, scored resumes with your own Claude plan. Free, private, runs in your browser.">
-<script>document.documentElement.dataset.theme=localStorage.getItem('proxa-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+<title>Proxa: a resume for every job, built only from your own</title>
+<meta name="description" content="Upload your resume once. Proxa finds jobs that match your criteria and writes a tailored resume for each, using only facts from your resume. You approve every one. Your data stays in your browser.">
+<meta property="og:title" content="Proxa: a resume for every job"><meta property="og:description" content="Tailored resumes built only from your own facts, checked line by line, approved by you.">
+<script src="js/boot.js"></script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23e04a2b'/%3E%3Ctext x='16' y='22' font-family='Arial' font-weight='700' font-size='17' fill='white' text-anchor='middle'%3EP%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/style.css">
 </head><body class="lp">
@@ -15,84 +15,78 @@
 </div></nav>
 
 <header class="hero"><div class="wrap">
-  <span class="eyebrow"><b>New</b> Sign in with your Claude plan. No API key.</span>
+  <span class="eyebrow"><b>Free</b> Google sign-in. Your own Claude plan.</span>
   <h1>Every application gets a resume <em>written for it</em>.</h1>
-  <p class="sub">Paste a job link. Proxa writes a tailored resume from your real experience, critiques it, fixes it and checks it against your rules. In about 30 seconds.</p>
-  <div class="ctas"><a class="btn pri lg" href="app/">Start free <i data-i="right"></i></a><a class="btn lg" href="#install"><i data-i="plug"></i>Get the Chrome extension</a></div>
-  <div class="trust"><span><i data-i="check"></i>Free, no account</span><span><i data-i="check"></i>Data stays in your browser</span><span><i data-i="check"></i>Uses the Claude plan you already have</span></div>
+  <p class="sub">Upload your resume once. Proxa finds jobs that match what you are looking for and writes a resume for each one, using only facts from yours. Nothing is used until you approve it.</p>
+  <div class="ctas"><a class="btn pri lg" href="app/">Open Proxa <i data-i="right"></i></a><a class="btn lg" href="app/#/home?demo=1"><i data-i="sparkles"></i>Try the demo</a></div>
+  <div class="trust"><span><i data-i="check"></i>No Proxa server</span><span><i data-i="check"></i>Every line traced to your resume</span><span><i data-i="check"></i>Never applies or sends anything</span></div>
 
   <div class="shot" aria-hidden="true"><div class="bar3"><i></i><i></i><i></i></div><div class="in">
-    <div class="sb"><div><i data-i="home"></i>Home</div><div class="on"><i data-i="briefcase"></i>Jobs</div><div><i data-i="user"></i>Profile</div><div><i data-i="clock"></i>Routines</div><div><i data-i="sliders"></i>Settings</div></div>
+    <div class="sb"><div><i data-i="home"></i>Home</div><div class="on"><i data-i="briefcase"></i>Jobs</div><div><i data-i="sparkles"></i>Find and tailor</div><div><i data-i="file"></i>Master resume</div><div><i data-i="sliders"></i>Settings</div></div>
     <div class="ct">
-      <div class="mc"><h5><span class="chip c-queued">Queued</span>2</h5><div class="mj"><b>Platform Engineer</b><span>Northwind</span></div><div class="mj"><b>Software Engineer I</b><span>Initech</span></div></div>
-      <div class="mc"><h5><span class="chip c-ready">Resume ready</span>2</h5><div class="mj"><span class="score-pill sp-hi sp">92</span><b>Backend Engineer</b><span>Globex</span></div><div class="mj"><span class="score-pill sp-hi sp">88</span><b>Data Engineer</b><span>Umbrella</span></div></div>
-      <div class="mc"><h5><span class="chip c-applied">Applied</span>3</h5><div class="mj"><span class="score-pill sp-hi sp">90</span><b>API Developer</b><span>Hooli</span></div><div class="mj"><span class="score-pill sp-mid sp">81</span><b>Full Stack Engineer</b><span>Stark</span></div><div class="mj"><span class="score-pill sp-hi sp">86</span><b>Cloud Engineer</b><span>Wayne</span></div></div>
-      <div class="mc"><h5><span class="chip c-interview">Interview</span>1</h5><div class="mj"><span class="score-pill sp-hi sp">94</span><b>Software Engineer</b><span>Acme</span></div></div>
+      <div class="mc"><h5><span class="chip c-ready">To review</span>2</h5><div class="mj"><b>Platform Engineer</b><span>Northwind</span></div><div class="mj"><b>Backend Engineer</b><span>Contoso</span></div></div>
+      <div class="mc"><h5><span class="chip c-offer">Approved</span>2</h5><div class="mj"><b>Software Engineer I</b><span>Fabrikam</span></div><div class="mj"><b>Full Stack Engineer</b><span>Acme</span></div></div>
+      <div class="mc"><h5><span class="chip c-rejected">Check failed</span>1</h5><div class="mj"><b>API Developer</b><span>Example Co</span></div></div>
+      <div class="mc"><h5><span class="chip c-queued">Skipped</span>3</h5><div class="mj"><b>Senior Engineer</b><span>Tailspin</span></div><div class="mj"><b>Data Engineer</b><span>Litware</span></div></div>
     </div></div></div>
+  <p class="muted" style="font-size:12px;margin-top:10px">Illustration with sample data.</p>
 </div></header>
 
 <section class="s" id="how"><div class="wrap">
-  <div class="s-h"><span class="k">How it works</span><h2>Four passes on every resume</h2><p>Not one prompt and done. Each resume is written, scored, edited and checked before you see it.</p></div>
+  <div class="s-h"><span class="k">How it works</span><h2>Four steps, and you decide the last one</h2></div>
   <div class="flow">
-    <div class="card"><h3>Write</h3><p>Claude tailors your real experience to the job, using only facts from your profile.</p></div>
-    <div class="card"><h3>Critique</h3><p>A strict reviewer scores it out of 100 across seven areas and quotes every weak bullet.</p></div>
-    <div class="card"><h3>Edit</h3><p>Every fix is applied. Nothing is invented: no new employers, dates, tools or numbers.</p></div>
-    <div class="card"><h3>Check</h3><p>Automatic rule checks: no dashes, no banned words, the right amount of bold, clean headings.</p></div>
+    <div class="card"><h3>Master resume</h3><p>Upload a PDF, Word file or text. Claude copies the facts into a structured master. Proxa flags anything that is not in your file, and you confirm it.</p></div>
+    <div class="card"><h3>Your criteria</h3><p>Job titles, words to rule out, location, how recent, how many years asked, which company boards, and limits for each run.</p></div>
+    <div class="card"><h3>Find and tailor</h3><p>Proxa reads public job boards, keeps jobs that match your criteria and your skills, and writes a resume for each from your master only.</p></div>
+    <div class="card"><h3>You approve</h3><p>Every line is checked against your master. You approve, refuse or defer each resume. Download works only for what you approved.</p></div>
   </div>
 </div></section>
 
 <section class="s"><div class="wrap">
-  <div class="s-h"><span class="k">Features</span><h2>Built for a real job search</h2></div>
+  <div class="s-h"><span class="k">What it will not do</span><h2>Built not to make things up</h2></div>
   <div class="feat">
-    <div class="card"><div class="ib"><i data-i="globe"></i></div><h3>Reads job links for you</h3><p>The extension opens the posting in a background tab, reads it and closes it. Works on Greenhouse, Lever, Workday and most career sites.</p></div>
-    <div class="card"><div class="ib"><i data-i="board"></i></div><h3>Pipeline board</h3><p>Drag jobs from Queued to Applied to Interview. Every job keeps its resume, score and description.</p></div>
-    <div class="card"><div class="ib"><i data-i="target"></i></div><h3>Honest scoring</h3><p>See exactly why a resume scored 84 and what was fixed, area by area.</p></div>
-    <div class="card"><div class="ib"><i data-i="rules"></i></div><h3>Your rules, enforced</h3><p>Banned words, writing style and hard rules are checked on every resume, and repaired automatically.</p></div>
-    <div class="card"><div class="ib"><i data-i="clock"></i></div><h3>Routines</h3><p>Queue jobs at night. Proxa processes them at 8am while Chrome is open, then notifies you.</p></div>
-    <div class="card"><div class="ib"><i data-i="download"></i></div><h3>One-click PDF</h3><p>A clean, ATS-friendly one-page layout, ready to upload.</p></div>
+    <div class="card"><div class="ib"><i data-i="rules"></i></div><h3>No new facts</h3><p>A resume that adds a number, tool, skill or employer your master does not have fails the check. Proxa asks Claude once to fix it, and shows you what failed.</p></div>
+    <div class="card"><div class="ib"><i data-i="eye"></i></div><h3>See where each line came from</h3><p>Every bullet is shown next to the line of your master it was written from.</p></div>
+    <div class="card"><div class="ib"><i data-i="lock"></i></div><h3>An approval means this exact resume</h3><p>If the resume, your master or the job posting changes, or a day passes, the approval stops counting.</p></div>
+    <div class="card"><div class="ib"><i data-i="shield"></i></div><h3>Never acts for you</h3><p>Proxa does not apply, email, message or post. It reads public job listings and writes in your browser.</p></div>
+    <div class="card"><div class="ib"><i data-i="clock"></i></div><h3>Stops on its own</h3><p>Each run has limits you set: resumes, Claude calls, pages read and minutes. It also stops after repeated errors.</p></div>
+    <div class="card"><div class="ib"><i data-i="download"></i></div><h3>Clean PDF</h3><p>A one-page, plain layout. Company, title and dates always come from your master, never from the model.</p></div>
   </div>
 </div></section>
 
 <section class="s" id="privacy"><div class="wrap">
-  <div class="s-h"><span class="k">Privacy by architecture</span><h2>No Proxa server. Nothing to leak.</h2><p>Proxa is a static website. Your data lives in your browser and your AI runs through your own Claude account.</p></div>
+  <div class="s-h"><span class="k">Privacy by architecture</span><h2>No Proxa server. Nothing to leak.</h2><p>Proxa is a static website. Your data lives in your browser, and Claude runs through your own account.</p></div>
   <div class="arch">
-    <div class="card"><div class="ib" style="margin:0 auto;width:38px;height:38px;border-radius:10px;background:var(--accent-bg);color:var(--accent-ink);display:grid;place-items:center"><i data-i="layers"></i></div><h3>Proxa web app</h3><p>Profile, jobs and resumes in your browser's storage</p></div>
+    <div class="card"><div class="ib" style="margin:0 auto;width:38px;height:38px;border-radius:10px;background:var(--accent-bg);color:var(--accent-ink);display:grid;place-items:center"><i data-i="layers"></i></div><h3>Proxa web app</h3><p>Your master resume, jobs and decisions, stored in this browser only.</p></div>
     <i data-i="right" class="ar"></i>
-    <div class="card"><div class="ib" style="margin:0 auto;width:38px;height:38px;border-radius:10px;background:var(--accent-bg);color:var(--accent-ink);display:grid;place-items:center"><i data-i="plug"></i></div><h3>Chrome extension</h3><p>Reads job pages and runs your schedule</p></div>
+    <div class="card"><div class="ib" style="margin:0 auto;width:38px;height:38px;border-radius:10px;background:var(--accent-bg);color:var(--accent-ink);display:grid;place-items:center"><i data-i="plug"></i></div><h3>Chrome extension</h3><p>Passes requests to Claude. It opens no tabs and reads no pages.</p></div>
     <i data-i="right" class="ar"></i>
-    <div class="card"><div class="ib" style="margin:0 auto;width:38px;height:38px;border-radius:10px;background:var(--accent-bg);color:var(--accent-ink);display:grid;place-items:center"><i data-i="terminal"></i></div><h3>Your Claude Code</h3><p>Signed in with your own plan, on your computer</p></div>
+    <div class="card"><div class="ib" style="margin:0 auto;width:38px;height:38px;border-radius:10px;background:var(--accent-bg);color:var(--accent-ink);display:grid;place-items:center"><i data-i="terminal"></i></div><h3>Your Claude Code</h3><p>Signed in with your Claude plan, run on your computer with its tools turned off.</p></div>
   </div>
-  <p class="muted" style="text-align:center;margin-top:18px;font-size:13px">The one honest caveat: resume and job text goes to Anthropic when Claude runs, under your own account and their terms.</p>
+  <p class="muted" style="text-align:center;margin-top:18px;font-size:13px">The honest caveat: your resume facts and the job text go to Anthropic when Claude runs, under your own account and their terms. Your name, email, phone and location are left out.</p>
 </div></section>
 
 <section class="s" id="install"><div class="wrap">
-  <div class="s-h"><span class="k">Get started</span><h2>Set up in three steps</h2></div>
-  <div class="flow" style="grid-template-columns:repeat(3,1fr)">
-    <div class="card"><h3>Add the extension</h3><p>Chrome Web Store listing coming soon. For now: <code>chrome://extensions</code>, Developer mode, Load unpacked, pick <code>proxa-extension</code>.</p></div>
+  <div class="s-h"><span class="k">Get started</span><h2>Use your Claude plan in three steps</h2><p>Or try the demo first: it needs none of this.</p></div>
+  <div class="flow f3">
+    <div class="card"><h3>Add the extension</h3><p><code>chrome://extensions</code>, Developer mode, Load unpacked, pick the <code>proxa-extension</code> folder.</p></div>
     <div class="card"><h3>Install the connector</h3><p>Run <code>install.ps1</code> on Windows or <code>install.sh</code> on Mac. It lets the extension use your Claude Code. Restart Chrome.</p></div>
-    <div class="card"><h3>Sign in with Claude</h3><p>Click the Proxa icon, then Sign in to Claude. You sign in on Anthropic's own page.</p></div>
+    <div class="card"><h3>Sign in to Claude</h3><p>Click the Proxa icon, then sign in. You sign in on Anthropic's own page.</p></div>
   </div>
 </div></section>
 
 <section class="s" id="faq"><div class="wrap">
   <div class="s-h"><span class="k">FAQ</span><h2>Questions</h2></div>
   <div class="faq">
-    <details open><summary>Do I need an API key?</summary><p>No. Proxa uses your own Claude Code, signed in with your Claude Pro, Max, Team or Enterprise plan. An API key is still available as an advanced option.</p></details>
-    <details><summary>Does Proxa make things up?</summary><p>Every step is told to use only facts from your profile, and the critique step checks each claim against it. You review every resume before using it.</p></details>
-    <details><summary>Where is my data stored?</summary><p>In your browser (IndexedDB). There is no Proxa account or database. Export a backup any time from Settings.</p></details>
-    <details><summary>Does it apply to jobs for me?</summary><p>Not yet. Proxa writes and tracks. Assisted applying, with your approval before every submit, is on the roadmap.</p></details>
-    <details><summary>Which browsers work?</summary><p>The web app works in any modern browser. The extension supports Chrome, Edge and Brave.</p></details>
+    <details open><summary>Why sign in with Google?</summary><p>To know whose data to open in this browser. Google gives Proxa your name, email and picture. There is no Proxa account or server behind it.</p></details>
+    <details><summary>Does Proxa make things up?</summary><p>It is built not to, and an automatic check refuses new numbers, tools, skills and employers. The check reads words, not meaning, so a line that changes what you did ("helped" to "led") can pass. That is why you approve every resume.</p></details>
+    <details><summary>Where is my data stored?</summary><p>In your browser (IndexedDB). The uploaded file itself is not kept, only its text. Settings has a button that deletes everything.</p></details>
+    <details><summary>Does it apply to jobs for me?</summary><p>No. Proxa finds jobs and writes resumes. Applying stays with you.</p></details>
+    <details><summary>What is the Replay model?</summary><p>A stand-in for Claude that copies your master lines without rewording them. It lets you try every step without a Claude plan, and it is labeled on every screen.</p></details>
   </div>
-  <div class="cta-band"><h2>Your next application deserves its own resume.</h2><p>Free. Private. Uses the Claude plan you already pay for.</p><a class="btn pri lg" href="app/">Open Proxa <i data-i="right"></i></a></div>
+  <div class="cta-band"><h2>Your next application deserves its own resume.</h2><p>Free. Private. Uses the Claude plan you already have.</p><a class="btn pri lg" href="app/">Open Proxa <i data-i="right"></i></a></div>
 </div></section>
 
-<footer><div class="wrap"><span>Proxa is an independent project, not affiliated with Anthropic.</span><span>You are responsible for following each job site's terms.</span></div></footer>
-<script type="module">
-import { hydrateIcons, icon } from './js/icons.js';
-hydrateIcons();
-const b = document.getElementById('theme');
-const set = t => { document.documentElement.dataset.theme = t; localStorage.setItem('proxa-theme', t); b.innerHTML = icon(t === 'dark' ? 'sun' : 'moon'); };
-set(document.documentElement.dataset.theme);
-b.onclick = () => set(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
-</script>
+<footer><div class="wrap"><span>Proxa is an independent project, not affiliated with Anthropic or Google.</span><span>Job listings come from each company's public job board.</span></div></footer>
+<script type="module" src="js/landing.js"></script>
 </body></html>
