@@ -22,3 +22,16 @@ The question: it is a month from now and Proxa hurt someone or was dropped. What
 What the held-out live run should show if this premortem is right: most first drafts pass C1 (the dev plumbing run
 copied master bullets almost word for word), so C1 will rarely fire live, and the real risk is item 1, which only the
 labels can measure.
+
+## Addendum: autofill (C6), 2026-12-20
+
+Added the same afternoon, after Vrajesh decided the extension should fill application forms, and before any fill on a
+live job site. Drafted by Claude; Vrajesh reviews it. Items 1 to 10 above are unchanged.
+
+| # | How it failed | Likely? | How we would see it | What is in place now | Evidence |
+|---|---|---|---|---|---|
+| 11 | One company's resume was attached to another company's form | Low | The file name in the form names the wrong company | Fill runs only when the tab is the approved job's own form (`sameForm`) | C6c `sameForm` test |
+| 12 | A field was filled with the wrong value because its label was misread | Medium | A filled field (outlined in orange) holds the wrong thing | A word list that never fills referral, manager, company, school, cover-letter, free-text, choice or select fields; only empty fields; the user checks before Submit | C6c `classify` tests; fixture form `e2e-24` |
+| 13 | The resume reached an employer the user had not decided to apply to | Medium | Some sites read the file as soon as it is attached | Fill is the user's click on that job's form; the side panel says the file may be read at once | Stated in the side panel and in 02-data-boundary |
+| 14 | A site changed its form and Fill did nothing, or did the wrong thing | Medium | "Filled no fields" in the side panel | Fill reports what it filled and how many required fields are left | Not yet tried on a live site |
+| 15 | Another program on `localhost:8080` staged a fake resume in the extension | Low | Unknown values or file in the side panel before Fill | PDF SHA-256 recomputed; values and View resume shown before Fill | S11 in the audit note |

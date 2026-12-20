@@ -1,6 +1,6 @@
 # 05 Gates
 
-Drafted by Claude (Opus 5.5) on 2026-12-20 from the code; Vrajesh reviews it. Three human gates, then the engineering
+Drafted by Claude (Opus 5.5) on 2026-12-20 from the code; Vrajesh reviews it. Four human gates, then the engineering
 gate the course asks for (contract and tests before code).
 
 ## G1 Sign in (identity)
@@ -26,9 +26,25 @@ from. When they decide:
 - `makeProposal` hashes **the exact HTML on screen**, the master and the job (id, company, title, URL, description);
   `app.js` first re-renders and refuses if the fresh render differs from what is shown.
 - `decide` records approve, refuse or defer with the time.
-- **Download PDF** calls `check()` again at click time and prints only that exact HTML. It refuses with a reason
-  if the resume, master or job changed, or 24 hours passed (cases F23 to F25; E2E `e2e-09-voided.png`).
+- **Download PDF** calls `check()` again at click time. It saves the approved resume as a PDF whose words are the
+  approved HTML's words in the same order (`core/pdf.js`, test C6a reads it back with pdf.js). It refuses with a
+  reason if the resume, master or job changed, or 24 hours passed (cases F23 to F25; E2E `e2e-09-voided.png`).
 - Refuse and defer never become valid.
+
+## G4 Autofill, then Fill (two clicks, bound to the approval)
+
+Added on 2026-12-20, after Vrajesh decided the extension should fill application forms (contract C6).
+- **Autofill** (app job page) runs `handoff()`, which calls `check()` again and refuses unless the approval holds. It
+  hands the extension only the contact fields from the master, the approved PDF and its SHA-256, and the
+  approval's own expiry (`core/handoff.js`). The extension recomputes the SHA-256 and refuses a mismatch
+  (`background.js` `pdfIntact`).
+- **Fill** (side panel) is a second, separate click on the employer's form. Before it, the panel shows the values it
+  will enter and opens the exact PDF with View resume. Chrome's own prompt grants the job-site permission the first
+  time. Fill runs only when the tab is that job's own form (`sameForm`), fills only empty contact fields, and never
+  clicks or submits.
+- **Submit** stays the user's own click on the employer's site. Proxa has no code that does it.
+- A new decision on the job, a newly confirmed master, Delete all data, or the 24-hour expiry removes the handoff from
+  the extension (`app.js` `unstage`, `background.js` `live`). E2E: Refuse removed it (`evidence/11-autofill-e2e.txt`).
 
 ## G0 Contract and tests before code (the engineering gate)
 
@@ -41,6 +57,9 @@ from. When they decide:
 | Eval split committed before any prompt work | `d77da68` | `eval/split.json` |
 | Controlled-failure prediction committed before the trigger ran | `4a49fe0` | `controlled-failure/PREDICTION.md` |
 | Premortem committed before the held-out live run | `9d32823` | `packet/06-premortem.md` |
+| C6 autofill contract and tests written, no autofill code yet | `45457b9` | `evidence/09-red-before-c6.txt` (red: 3 failing, modules missing) |
+| Autofill code written until the tests passed; `sameForm` rule added with its test first | `2ad199a` | `evidence/10-green-c6.txt`, `evidence/11-autofill-e2e.txt` |
+| Security review of `2ad199a`: PDF integrity check, test first | `c91caf6` | `tests/extension.test.js` (`pdfIntact`) |
 
 ## Sign-off
 

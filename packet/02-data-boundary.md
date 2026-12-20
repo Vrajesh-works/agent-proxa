@@ -17,6 +17,7 @@ account) and the public job boards (read only).
 | Job criteria and run budget | User settings | Same database | Nobody | Delete all data | `app.js` run page |
 | Job postings | Public | Same database (`jobs` store) | Anthropic, as job text in each tailoring call | Delete all data | `finder.js` `searchBoards` |
 | Tailored resumes, check results, decisions and their hashes | Personal | Same database | Nobody | Delete all data | `app.js` job page, `core/gate.js` |
+| Autofill handoff: contact details from the master (name, email, phone, location, links), the approved resume as a PDF and its SHA-256, the job's title, company and form URL | Personal | The extension's `chrome.storage.local`, key `fills` | The employer's application site (Greenhouse, Lever or Ashby), only when the user clicks Fill on that job's own form. The fields go into the form; the PDF is attached, and some sites read it at once, before Submit | The approval's 24-hour expiry, a new decision on that job, a newly confirmed master, Clear all in the side panel, or Delete all data | `core/handoff.js`, `proxa-extension/background.js` `handoff`, `fill.js` |
 | Run logs (tool calls, allowed or denied; stop reason) | Operational | Same database, last 50 runs | Nobody | Delete all data | `app.js` `startRun` |
 | Theme | Preference | `localStorage` `proxa-theme` | Nobody | Browser data cleared | `boot.js` |
 | Demo account data | Synthetic (fictional Alex Rivera) | IndexedDB `proxa-demo` | Nobody: the demo uses the Replay model | Reset demo | `demo.js`, `replay.js` |
@@ -33,9 +34,10 @@ user chooses that instead, is stored only in the extension's storage.
 
 ## Deletion
 
-Settings, **Delete all data**, removes the user's whole IndexedDB database and signs them out
-(`proxa-web/js/db.js` `wipeAll`, `app.js`). Nothing exists elsewhere to delete, except what Anthropic keeps under
-the user's own account terms.
+Settings, **Delete all data**, removes the user's whole IndexedDB database, tells the extension to drop every
+autofill handoff, and signs them out (`proxa-web/js/db.js` `wipeAll`, `app.js`). Nothing exists elsewhere to delete,
+except what Anthropic keeps under the user's own account terms, and what an employer's site keeps from a form the user
+filled or submitted.
 
 ## Limits stated plainly
 

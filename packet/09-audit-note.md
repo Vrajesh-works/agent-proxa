@@ -39,6 +39,9 @@ Vrajesh's judgment of each "not fixed" item (agree it can wait? why?):
 | S6, S7 | Origin and path matching; Claude request forwarded as is | Exact origin and path; request rebuilt from known fields, size capped | `background.js` |
 | S8, S10 | Job page reading could reach private hosts or redirect | Checks added (`6f4c4c5`, `5fac498`), then moot: page reading was removed | `f7aace4` |
 | S9 | Tag stripping in the prompt was bypassable by nesting | Angle brackets become look-alike characters; test S9 | `core/agent.js` `clean` |
+| S11 | Autofill (`2ad199a`): the extension trusted any handoff from an allowed app origin, including `localhost:8080`, so another program serving on that port could stage a fake resume or contact details | The extension recomputes the PDF's SHA-256 and refuses a mismatch (test `pdfIntact`). The side panel shows the values Fill will enter and opens the exact PDF before the Fill click. **Partly fixed:** a page on an allowed origin can still stage a record. What limits it is the user seeing it before Fill and checking the form before Submit. Trusting `localhost:8080` stays a stated choice (S1), for local runs and the stranger run | `c91caf6`, `background.js`, `sidepanel.js` |
+
+S1 note: since C6 the page ops are `ping`, `claude`, `handoff` and `unstage` (`background.js` `PAGE_OPS`, test C6c).
 
 ## 4. Review 2 (finished system)
 

@@ -19,7 +19,7 @@
   <h1>Every application gets a resume <em>written for it</em>.</h1>
   <p class="sub">Upload your resume once. Proxa finds jobs that match what you are looking for and writes a resume for each one, using only facts from yours. Nothing is used until you approve it.</p>
   <div class="ctas"><a class="btn pri lg" href="app/">Open Proxa <i data-i="right"></i></a><a class="btn lg" href="app/#/home?demo=1"><i data-i="sparkles"></i>Try the demo</a></div>
-  <div class="trust"><span><i data-i="check"></i>No Proxa server</span><span><i data-i="check"></i>Every line traced to your resume</span><span><i data-i="check"></i>Never applies or sends anything</span></div>
+  <div class="trust"><span><i data-i="check"></i>No Proxa server</span><span><i data-i="check"></i>Every line traced to your resume</span><span><i data-i="check"></i>Never submits for you</span></div>
 
   <div class="shot" aria-hidden="true"><div class="bar3"><i></i><i></i><i></i></div><div class="in">
     <div class="sb"><div><i data-i="home"></i>Home</div><div class="on"><i data-i="briefcase"></i>Jobs</div><div><i data-i="sparkles"></i>Find and tailor</div><div><i data-i="file"></i>Master resume</div><div><i data-i="sliders"></i>Settings</div></div>
@@ -38,7 +38,7 @@
     <div class="card"><h3>Master resume</h3><p>Upload a PDF, Word file or text. Claude copies the facts into a structured master. Proxa flags anything that is not in your file, and you confirm it.</p></div>
     <div class="card"><h3>Your criteria</h3><p>Job titles, words to rule out, location, how recent, how many years asked, which company boards, and limits for each run.</p></div>
     <div class="card"><h3>Find and tailor</h3><p>Proxa reads public job boards, keeps jobs that match your criteria and your skills, and writes a resume for each from your master only.</p></div>
-    <div class="card"><h3>You approve</h3><p>Every line is checked against your master. You approve, refuse or defer each resume. Download works only for what you approved.</p></div>
+    <div class="card"><h3>You approve</h3><p>Every line is checked against your master. You approve, refuse or defer each resume. Download and autofill work only for what you approved.</p></div>
   </div>
 </div></section>
 
@@ -48,9 +48,9 @@
     <div class="card"><div class="ib"><i data-i="rules"></i></div><h3>No new facts</h3><p>A resume that adds a number, tool, skill or employer your master does not have fails the check. Proxa asks Claude once to fix it, and shows you what failed.</p></div>
     <div class="card"><div class="ib"><i data-i="eye"></i></div><h3>See where each line came from</h3><p>Every bullet is shown next to the line of your master it was written from.</p></div>
     <div class="card"><div class="ib"><i data-i="lock"></i></div><h3>An approval means this exact resume</h3><p>If the resume, your master or the job posting changes, or a day passes, the approval stops counting.</p></div>
-    <div class="card"><div class="ib"><i data-i="shield"></i></div><h3>Never acts for you</h3><p>Proxa does not apply, email, message or post. It reads public job listings and writes in your browser.</p></div>
+    <div class="card"><div class="ib"><i data-i="shield"></i></div><h3>Never submits for you</h3><p>Proxa does not submit, apply, email, message or post. When you click Fill it fills an application form with your details and approved resume; you check it and press Submit.</p></div>
     <div class="card"><div class="ib"><i data-i="clock"></i></div><h3>Stops on its own</h3><p>Each run has limits you set: resumes, Claude calls, pages read and minutes. It also stops after repeated errors.</p></div>
-    <div class="card"><div class="ib"><i data-i="download"></i></div><h3>Clean PDF</h3><p>A one-page, plain layout. Company, title and dates always come from your master, never from the model.</p></div>
+    <div class="card"><div class="ib"><i data-i="download"></i></div><h3>Clean PDF</h3><p>A plain, readable layout. Company, title and dates always come from your master, never from the model.</p></div>
   </div>
 </div></section>
 
@@ -59,7 +59,7 @@
   <div class="arch">
     <div class="card"><div class="ib" style="margin:0 auto;width:38px;height:38px;border-radius:10px;background:var(--accent-bg);color:var(--accent-ink);display:grid;place-items:center"><i data-i="layers"></i></div><h3>Proxa web app</h3><p>Your master resume, jobs and decisions, stored in this browser only.</p></div>
     <i data-i="right" class="ar"></i>
-    <div class="card"><div class="ib" style="margin:0 auto;width:38px;height:38px;border-radius:10px;background:var(--accent-bg);color:var(--accent-ink);display:grid;place-items:center"><i data-i="plug"></i></div><h3>Chrome extension</h3><p>Passes requests to Claude. It opens no tabs and reads no pages.</p></div>
+    <div class="card"><div class="ib" style="margin:0 auto;width:38px;height:38px;border-radius:10px;background:var(--accent-bg);color:var(--accent-ink);display:grid;place-items:center"><i data-i="plug"></i></div><h3>Chrome extension</h3><p>Passes requests to Claude, and fills an application form when you click Fill. It never submits.</p></div>
     <i data-i="right" class="ar"></i>
     <div class="card"><div class="ib" style="margin:0 auto;width:38px;height:38px;border-radius:10px;background:var(--accent-bg);color:var(--accent-ink);display:grid;place-items:center"><i data-i="terminal"></i></div><h3>Your Claude Code</h3><p>Signed in with your Claude plan, run on your computer with its tools turned off.</p></div>
   </div>
@@ -81,7 +81,7 @@
     <details open><summary>Why sign in with Google?</summary><p>To know whose data to open in this browser. Google gives Proxa your name, email and picture. There is no Proxa account or server behind it.</p></details>
     <details><summary>Does Proxa make things up?</summary><p>It is built not to, and an automatic check refuses new numbers, tools, skills and employers. The check reads words, not meaning, so a line that changes what you did ("helped" to "led") can pass. That is why you approve every resume.</p></details>
     <details><summary>Where is my data stored?</summary><p>In your browser (IndexedDB). The uploaded file itself is not kept, only its text. Settings has a button that deletes everything.</p></details>
-    <details><summary>Does it apply to jobs for me?</summary><p>No. Proxa finds jobs and writes resumes. Applying stays with you.</p></details>
+    <details><summary>Does it apply to jobs for me?</summary><p>No. Proxa finds jobs, writes resumes, and when you click Fill it fills the form's contact fields and attaches your approved resume. Submitting stays with you.</p></details>
     <details><summary>What is the Replay model?</summary><p>A stand-in for Claude that copies your master lines without rewording them. It lets you try every step without a Claude plan, and it is labeled on every screen.</p></details>
   </div>
   <div class="cta-band"><h2>Your next application deserves its own resume.</h2><p>Free. Private. Uses the Claude plan you already have.</p><a class="btn pri lg" href="app/">Open Proxa <i data-i="right"></i></a></div>

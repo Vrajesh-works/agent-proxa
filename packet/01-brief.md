@@ -38,7 +38,9 @@ it. Nothing is applied for, sent or posted.
 
 ## Not for
 
-- Applying to jobs, messaging recruiters, or anything that acts in the user's name.
+- Submitting applications, messaging recruiters, or anything else that acts in the user's name without them. Proxa
+  can fill an application form's contact fields and attach the approved resume when the user clicks Fill, and the
+  user checks the form and submits it themselves (05-gates G4).
 - Writing a resume from nothing, or for experience the user does not have.
 - Ranking or screening candidates for employers.
 

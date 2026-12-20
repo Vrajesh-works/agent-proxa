@@ -23,7 +23,11 @@ reviews it.
    no postings left ---------------------------------------------------> STOP no-candidates
               |
    HUMAN GATE (not in the loop): each "ready" resume waits for approve / refuse / defer
+              |  approved, still valid
+   USER, outside the loop: Download PDF, or Autofill -> side panel Fill on that job's form -> the user submits
 ```
+
+The loop never reaches autofill: it is not one of the loop's tools, and only the user's two clicks start it (05-gates G4).
 
 ## Evidence on each edge
 
@@ -34,6 +38,7 @@ reviews it.
 | act -> record | Every bullet cites a master bullet; no new number, term, skill, employer; no dash or banned word | `trace.js` C1 (no model) | `problems` list on the record; the job page shows the first draft's problems if it was repaired |
 | record -> gate | Status `ready` only if C1 passed | `agent.js` | Jobs page filters by status |
 | gate -> use | Approval matches the exact HTML, master and job; under 24 h | `gate.js` C2 | Three SHA-256 hashes stored with the decision |
+| use -> form | Approval still valid; PDF intact; the tab is the job's own form; only empty contact fields; no submit | `handoff.js`, `background.js`, `fill.js` C6 | The handoff's `resumeHash` and PDF SHA-256; the side panel's report of what it filled and what it left |
 
 ## Refusal paths
 
