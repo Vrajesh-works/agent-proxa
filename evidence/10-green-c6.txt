@@ -1,4 +1,4 @@
-# Green run after C6 code, 2026-12-20T16:47:17Z, on top of commit 45457b9 (C6 contract and tests)
+# Green run after C6 code, 2026-12-20T16:47:17Z, on top of commit eb11244 (C6 contract and tests)
 # command: npm test
 ok 1 - C6a the PDF says exactly what the approved HTML says, in the same order
 ok 2 - C6a a long resume flows onto a second page without losing a word

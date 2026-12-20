@@ -25,7 +25,7 @@
 - 2026-12-20, Claude ran one **dev** job live (`--split dev --limit 1`) only to check the connector path works:
   `../evidence/raw/dev-2026-12-20T09-33-46/`. It passed C1 on the first draft. Not part of any reported result.
 - 2026-12-20, **held-out run**, started by Claude at the user's request; the model calls ran on the user's Claude Code
-  plan (Sonnet, tools off) at commit `08ccc19`, prompt SHA-256 `6e245df182c0...`, the same prompt as the dev check.
+  plan (Sonnet, tools off) at commit `529bf3c`, prompt SHA-256 `6e245df182c0...`, the same prompt as the dev check.
   Output: `../evidence/12-eval-live-heldout.txt`, raw: `../evidence/raw/heldout-2026-12-20T20-28-51/`.
   - Result: 11 of 11 passed C1 on the first draft; no repair, no error. 3 of the 11 would also pass the screens; 8
     would be skipped (low overlap, US citizenship, 5+ years), and were tailored anyway, as designed above.

@@ -1,7 +1,7 @@
 # Live held-out eval, 2026-12-20. Started by Claude (Opus 5.5) at the user's request; model calls ran on the user's own Claude Code plan (claude -p, tools off) through proxa-connector.
 # Command: npm run eval:live   (node scripts/eval.js --mode live --split heldout)
 
-# Live eval heldout-2026-12-20T20-28-51: 11 heldout jobs, model sonnet, commit 08ccc19, prompt 6e245df182c0
+# Live eval heldout-2026-12-20T20-28-51: 11 heldout jobs, model sonnet, commit 529bf3c, prompt 6e245df182c0
 
 | gh:stripe:6042172 | Backend Engineer, Core Technology | low-overlap | pass |  | ready | 8s |
 | gh:stripe:6567104 | Full Stack Engineer, Developer & End User Experience Platform | low-overlap | pass |  | ready | 5s |

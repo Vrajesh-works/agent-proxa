@@ -57,9 +57,9 @@ Added on 2026-12-20, after Vrajesh decided the extension should fill application
 | Eval split committed before any prompt work | `d77da68` | `eval/split.json` |
 | Controlled-failure prediction committed before the trigger ran | `4a49fe0` | `controlled-failure/PREDICTION.md` |
 | Premortem committed before the held-out live run | `9d32823` | `packet/06-premortem.md` |
-| C6 autofill contract and tests written, no autofill code yet | `45457b9` | `evidence/09-red-before-c6.txt` (red: 3 failing, modules missing) |
-| Autofill code written until the tests passed; `sameForm` rule added with its test first | `2ad199a` | `evidence/10-green-c6.txt`, `evidence/11-autofill-e2e.txt` |
-| Security review of `2ad199a`: PDF integrity check, test first | `c91caf6` | `tests/extension.test.js` (`pdfIntact`) |
+| C6 autofill contract and tests written, no autofill code yet | `eb11244` | `evidence/09-red-before-c6.txt` (red: 3 failing, modules missing) |
+| Autofill code written until the tests passed; `sameForm` rule added with its test first | `de0df06` | `evidence/10-green-c6.txt`, `evidence/11-autofill-e2e.txt` |
+| Security review of `de0df06`: PDF integrity check, test first | `5adec51` | `tests/extension.test.js` (`pdfIntact`) |
 
 ## Sign-off
 

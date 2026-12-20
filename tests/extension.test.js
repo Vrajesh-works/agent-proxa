@@ -40,7 +40,7 @@ test('C6c the extension accepts only a fresh, bounded PDF handoff', () => {
   assert.equal(handoffError(null, now), 'no job');
 });
 
-// Security review of 2ad199a (2026-12-20): the extension recomputes the PDF's SHA-256 instead of trusting the page's.
+// Security review of de0df06 (2026-12-20): the extension recomputes the PDF's SHA-256 instead of trusting the page's.
 test('C6c the extension refuses a handoff whose PDF does not match its SHA-256', async () => {
   const b64 = btoa('%PDF-1.4 fixture');
   const sha = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('%PDF-1.4 fixture')))].map(x => x.toString(16).padStart(2, '0')).join('');

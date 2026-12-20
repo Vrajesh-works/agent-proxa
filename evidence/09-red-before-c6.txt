@@ -1,4 +1,4 @@
-# Red run before C6 code, 2026-12-20T16:31:59Z, commit e93aaae + uncommitted C6 contract and tests
+# Red run before C6 code, 2026-12-20T16:31:59Z, commit d620f83 + uncommitted C6 contract and tests
 # command: npm test
   ...
 # Subtest: replay tailoring passes C1 and reaches ready in one call
