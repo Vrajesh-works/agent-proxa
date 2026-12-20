@@ -81,3 +81,25 @@ The sections above are the contract as first written. These changes came from th
 - Uses the finder's existing title, company, location and description screens.
 - Then counts master skills found in the job text (whole word, case insensitive). Below `minSkills` (default 2) the job is skipped with reason `low-overlap`.
 - Deterministic: same inputs, same answer.
+
+## C6. Resume file and autofill (added 2026-12-20, before the code)
+
+Vrajesh decided on 2026-12-20 that the extension fills application forms, including attaching the resume file. This section and `tests/autofill.test.js` were written before `core/pdf.js`, `core/handoff.js` and `proxa-extension/fill.js` existed.
+
+- **C6a. Resume file (`core/pdf.js`, `resumePdf(master, tailored)`):**
+  - Returns the bytes of a PDF built from the same master and tailored resume as `renderResume`.
+  - Its text, read back by pdf.js, has the same words in the same order as the text of the HTML the user approved. Section headings may differ in case.
+  - A character the standard PDF fonts cannot show throws an error. It is never dropped or replaced.
+- **C6b. Handoff (`core/handoff.js`):**
+  - `fillFields(master)` takes contact details only from the master: first, last and full name, email, phone, location, and LinkedIn, GitHub and website links from `links`. Nothing comes from the tailored resume or the job.
+  - `handoff({job, master, html, decision, pdf})` builds the record for the extension only when C2 `check()` is valid for that job, master and HTML. Otherwise it throws, naming the reason.
+  - The record holds the job id, company, title, form URL, fields, the PDF (base64, file name, SHA-256), the approved `resumeHash`, and `validUntil`, which is the approval's own 24-hour expiry.
+  - `formUrl(job)` is the employer's hosted application form for Greenhouse, Lever and Ashby jobs, and `''` for anything else.
+- **C6c. The extension (`proxa-extension/`):**
+  - It accepts a handoff only from the Proxa app (the S1 rule), and only when it holds a PDF of 2 MB or less and `validUntil` is in the future and no more than 24 hours away. An expired handoff is dropped and never filled.
+  - It fills only when the user clicks Fill in the side panel. It fills only the current tab, and only on Greenhouse, Lever and Ashby hosts, which are optional host permissions that Chrome asks the user to grant. It has no standing access to any job site.
+  - `classify(field)` names a field from its label, name, id, autocomplete and placeholder. The result is a contact key, `resume`, or nothing. It never fills a referral, reference, emergency-contact, manager, "how did you hear", preferred-name, company, school or cover-letter field, any free-text question, or any checkbox, radio or select.
+  - It fills only empty fields and never changes what the user typed. It attaches the resume to the first empty resume file input only.
+  - It never submits. The fill script contains no click, submit, requestSubmit or key event. Submitting stays a human action, and `submit` and `apply` stay on the C3 never-list.
+  - It reports which fields it filled and how many required fields it left empty, and it marks the filled fields on the page.
+  - When the app records a new decision on a job, it removes that job's handoff from the extension. When a new master is confirmed, it removes them all.
