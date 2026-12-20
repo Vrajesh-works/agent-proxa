@@ -29,6 +29,16 @@ test('replay reads only the sample resume', () => {
   assert.deepEqual(normalizeMaster(JSON.parse(replay(masterPrompt(DEMO_RESUME_TEXT)))), master);
   assert.throws(() => replay(masterPrompt('Someone Else\nBuilt things')), /only knows the sample resume/);
 });
+test('replay accepts the sample resume as text extracted from a PDF (spacing differs)', async () => {
+  const fromPdf = DEMO_RESUME_TEXT.split('\n').filter(Boolean).join(' \n');
+  assert.deepEqual(normalizeMaster(JSON.parse(replay(masterPrompt(fromPdf)))), master);
+});
+test('the shipped sample PDF is the sample resume, read by pdf.js-like text extraction', async () => {
+  const { readFileSync } = await import('node:fs');
+  const pdf = readFileSync(new URL('../proxa-web/sample/alex-rivera-resume.pdf', import.meta.url), 'latin1');
+  const lines = [...pdf.matchAll(/\(((?:\\.|[^\\)])*)\) Tj/g)].map(m => m[1].replace(/\\(.)/g, '$1'));
+  assert.equal(lines.join('\n').replace(/\s+/g, ' '), DEMO_RESUME_TEXT.replace(/\s+/g, ' '));
+});
 test('replay tailoring passes C1 and reaches ready in one call', async () => {
   const h = harness(); const r = await h.run();
   assert.equal(r.stop, 'no-candidates'); assert.equal(r.calls, 1);

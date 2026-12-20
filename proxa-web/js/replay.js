@@ -12,7 +12,8 @@ const BAIT = ['Kubernetes', 'Kafka', 'Terraform', 'GraphQL', 'Snowflake', 'Spark
 export function replay(req, { fabricate = false } = {}) {
   const u = String(req?.user || '');
   if (u.startsWith('RESUME TEXT')) {
-    if (between(u, '<resume>\n', '\n</resume>').trim() === DEMO_RESUME_TEXT.trim()) return JSON.stringify(DEMO_MASTER);
+    const flat = s => s.replace(/\s+/g, ' ').trim();   // a PDF or DOCX of the sample differs only in spacing
+    if (flat(between(u, '<resume>\n', '\n</resume>')) === flat(DEMO_RESUME_TEXT)) return JSON.stringify(DEMO_MASTER);
     throw new Error('The Replay model only knows the sample resume. Connect Claude to read your own.');
   }
   const master = JSON.parse(between(u, 'MASTER RESUME\n', '\n\nJOB\n'));

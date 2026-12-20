@@ -18,6 +18,7 @@ The jobs are real public postings read live from the Greenhouse and Ashby boards
 | e2e-11-run-fabricate.png | Run with seeded fabrication on: C1 found a new-term on each of 4 drafts, one repair each, 8 calls |
 | e2e-13-sources.png | Where each line came from: every bullet shown next to its master line |
 | e2e-14-job-dark.png | Job page, dark theme, showing what the first draft got wrong |
+| e2e-21-upload-check.png | The sample PDF (proxa-web/sample) uploaded: pdf.js read it in the page, the Replay model returned the master, and the source check found nothing missing |
 | e2e-16-home-mobile.png, e2e-18-run-mobile.png, e2e-19-jobs-mobile.png | Mobile layout |
 
 Defects found while taking these, and fixed before the commit that added them:
@@ -28,5 +29,7 @@ Defects found while taking these, and fixed before the commit that added them:
 - Pages waited up to 1 s for the extension check before drawing; they now draw first (about 85 ms).
 - On phones, long job titles widened the page (grid `1fr` minimum); fixed with `minmax(0,1fr)`. The demo banner and the
   Jobs filter bar now wrap or scroll.
+
+- The sample PDF first lost the end of its long skills line: text past the page edge is not extracted by pdf.js. The generator now wraps lines.
 
 Seen and not fixed (recorded for the evaluation): "Remote - Estonia" passed the US-only screen, the same gap as "Belgrade, Serbia" in the eval snapshot.

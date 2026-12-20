@@ -328,7 +328,7 @@ async function master() {
     <p class="t2" style="font-size:13px;margin-bottom:12px">PDF, DOCX or TXT. The file is read in this browser and not stored; Proxa keeps only its text. Claude copies the facts into a structured master, then you check it.</p>
     <input type="file" id="m-file" accept=".pdf,.docx,.txt,.md,application/pdf,text/plain" aria-label="Resume file">
     <label class="f" for="m-text">Or paste the text</label><textarea id="m-text" rows="8" placeholder="Paste your resume here"></textarea>
-    <div class="flex wrapf" style="margin-top:14px"><button class="btn pri" id="m-read">${icon('sparkles')}Read my resume</button><button class="btn ghost" id="m-sample">Use the sample resume</button><span id="m-status" class="muted" style="font-size:12.5px"></span></div>
+    <div class="flex wrapf" style="margin-top:14px"><button class="btn pri" id="m-read">${icon('sparkles')}Read my resume</button><button class="btn ghost" id="m-sample">Paste the sample resume</button><a class="btn ghost" href="../sample/alex-rivera-resume.pdf" download>${icon('download')}Sample PDF</a><span id="m-status" class="muted" style="font-size:12.5px"></span></div>
   </div></div></div>`;
   $('#m-new') && ($('#m-new').onclick = () => { $('#uploader').hidden = false; $('#uploader').scrollIntoView({ behavior: 'smooth' }); });
   $('#m-edit') && ($('#m-edit').onclick = async () => { await db.kvSet('draft', { master: saved.master, text: saved.text, fileName: saved.fileName, at: Date.now(), edit: true }); master(); });
