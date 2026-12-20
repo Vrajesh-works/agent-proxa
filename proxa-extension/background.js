@@ -8,7 +8,7 @@ export const APP_ORIGINS = [['http://localhost:8080', '/'], ['https://vrajesh-wo
 const PAGE_OPS = new Set(['ping', 'claude', 'fetchJD', 'notify']);
 const fromApp = sender => { try { const u = new URL(sender.url); return APP_ORIGINS.some(([o, p]) => u.origin === o && u.pathname.startsWith(p)); } catch { return false; } };
 // fetchJD never opens loopback, private-network or single-label hosts (security review S6).
-export const privateHost = raw => { const h = String(raw).toLowerCase().replace(/\.+$/, ''); return /^(localhost|.*\.local|.*\.internal|\[.*\]|0\.|10\.|127\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/i.test(h) || /\.(local|internal|localhost)$/.test(h) || !h.includes('.'); };
+export const privateHost = raw => { const h = String(raw).toLowerCase().replace(/\.+$/, ''); return /^(localhost|.*\.local|.*\.internal|\[.*\]|0\.|10\.|127\.|169\.254\.|192\.168\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|172\.(1[6-9]|2\d|3[01])\.)/i.test(h) || /\.(local|internal|localhost)$/.test(h) || !h.includes('.'); };
 
 chrome.action.onClicked.addListener(tab => chrome.sidePanel.open({ windowId: tab.windowId }));
 chrome.sidePanel.setPanelBehavior?.({ openPanelOnActionClick: true }).catch(() => {});
@@ -60,12 +60,12 @@ async function claude(req) {
 // Runs inside the job page: returns its visible job text. Reads only; never clicks or types.
 function pageText() {
   const known = document.querySelector('#jobDescriptionText, .show-more-less-html__markup, .jobs-description__content, [data-automation-id="jobPostingDescription"], #content .job__description, .posting-page, ._descriptionText_oj0x8_198');
-  if (known && known.innerText.length > 200) return { title: document.title, text: known.innerText.replace(/\n{3,}/g, '\n\n').trim().slice(0, 20000) };
+  if (known && known.innerText.length > 200) return { href: location.href, title: document.title, text: known.innerText.replace(/\n{3,}/g, '\n\n').trim().slice(0, 20000) };
   const ld = [...document.querySelectorAll('script[type="application/ld+json"]')].map(s => { try { return JSON.parse(s.textContent); } catch { return null; } })
     .flatMap(x => (Array.isArray(x) ? x : x?.['@graph'] || [x])).find(x => x?.['@type'] === 'JobPosting');
   const el = document.querySelector('main, article, [role=main]') || document.body;
   const text = ld?.description ? new DOMParser().parseFromString(ld.description, 'text/html').body.innerText : el.innerText;
-  return { title: ld?.title || document.title, text: (text || '').replace(/\n{3,}/g, '\n\n').trim().slice(0, 20000) };
+  return { href: location.href, title: ld?.title || document.title, text: (text || '').replace(/\n{3,}/g, '\n\n').trim().slice(0, 20000) };
 }
 
 // Opens the link the user pasted in a background tab, reads it, closes the tab.
@@ -85,6 +85,10 @@ async function fetchJD({ url }) {
     const final = new URL((await chrome.tabs.get(tab.id)).url || 'about:blank');
     if (!/^https?:$/.test(final.protocol) || privateHost(final.hostname)) throw new Error('Proxa only reads public job pages');
     const [{ result }] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: pageText });
+    // The tab can navigate between the check above and the read: check the URL of the document that was actually read (S10).
+    const read = new URL(result?.href || 'about:blank');
+    if (!/^https?:$/.test(read.protocol) || privateHost(read.hostname)) throw new Error('Proxa only reads public job pages');
+    delete result.href;
     if (!result?.text || result.text.length < 200) throw new Error('Could not read a job description (login wall?). Paste it instead.');
     return result;
   } finally { chrome.tabs.remove(tab.id).catch(() => {}); }
