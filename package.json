@@ -3,9 +3,9 @@
   "private": true,
   "type": "module",
   "description": "Proxa: tailors a resume per matching job from your master resume, with a human gate.",
-  "engines": { "node": ">=20" },
+  "engines": { "node": ">=22" },
   "scripts": {
-    "test": "node --test tests/",
+    "test": "node --test \"tests/*.test.js\"",
     "serve": "node scripts/serve.js"
   },
   "license": "MIT"
