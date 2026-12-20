@@ -38,7 +38,7 @@ svg.i{width:16px;height:16px;flex:none}
 
 .top{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;height:56px;margin:0 -16px 6px;padding:0 16px;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--border)}
 .top .lockup{height:22px;width:auto;display:block}
-.top .tag{font-size:11.5px;font-weight:600;color:var(--text-3);letter-spacing:.02em}
+.top .tag{font-size:12px;font-weight:600;color:var(--text-3);letter-spacing:.02em}
 
 .k{display:flex;align-items:center;gap:8px;margin:22px 0 10px;font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--text-3)}
 .k::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--vermilion)}
@@ -59,7 +59,7 @@ svg.i{width:16px;height:16px;flex:none}
 .card.on{border-color:var(--text)}
 .card.on .pick{border-color:var(--text)}
 .card.on .pick::after{transform:scale(1)}
-.card .now{display:none;margin-left:auto;font-size:11px;font-weight:600;color:var(--text-2);background:var(--subtle);border-radius:99px;padding:2px 9px}
+.card .now{display:none;margin-left:auto;font-size:11px;font-weight:600;color:var(--text-2);background:var(--subtle);border-radius:99px;padding:2px 9px;font-size:12px}
 .card.on .now{display:inline-block}
 #cc-st,#key-st{margin-top:10px}
 #key-st:empty{display:none}
@@ -95,6 +95,6 @@ button:disabled{opacity:.5;cursor:not-allowed}
 
 .open{display:flex;align-items:center;justify-content:center;gap:8px;height:42px;margin-top:20px;border-radius:999px;background:var(--pri);color:var(--on-pri);font-weight:600;text-decoration:none;transition:background .15s}
 .open:hover{background:var(--pri-hover);text-decoration:none}
-.fine{margin-top:12px;text-align:center;font-size:11.5px;color:var(--text-3)}
+.fine{margin-top:12px;text-align:center;font-size:12.5px;color:var(--text-3)}
 
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}

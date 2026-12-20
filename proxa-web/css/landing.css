@@ -9,8 +9,6 @@
 .lp code{background:var(--subtle);padding:2px 6px;border-radius:6px;color:var(--text)}
 .skip{position:absolute;left:12px;top:-60px;z-index:100;background:var(--pri);color:var(--on-pri);padding:10px 16px;border-radius:999px;font-weight:600;transition:top .15s}
 .skip:focus{top:12px;text-decoration:none}
-.k{display:inline-flex;align-items:center;gap:10px;font:600 12px/1 var(--font);letter-spacing:.14em;text-transform:uppercase;color:var(--text-2);margin-bottom:22px}
-.k::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--vermilion)}
 
 /* ---------- Top bar ---------- */
 .top{position:sticky;top:0;z-index:30;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:saturate(1.3) blur(14px);border-bottom:1px solid transparent;transition:border-color .25s}
@@ -70,7 +68,7 @@
 .st-n{display:block;font:600 13px/1 var(--mono);color:var(--text-3);margin-bottom:16px}
 .st h3{font:600 clamp(26px,2.6vw,36px)/1.08 var(--display);letter-spacing:-.03em;margin-bottom:14px}
 .st p{color:var(--text-2);font-size:17px;max-width:30em}
-.st-fig{margin:0;border-radius:18px;overflow:hidden;border:1px solid var(--border);box-shadow:var(--shadow-lg);background:var(--surface);aspect-ratio:16/10}
+.st-fig{margin:0;border-radius:18px;overflow:hidden;border:1px solid var(--border-strong);box-shadow:0 1px 2px rgba(29,29,27,.06);background:var(--surface);aspect-ratio:16/10}
 .st-fig img{display:block;width:100%;height:100%;object-fit:cover;object-position:left top}
 /* Pinned mode (desktop, motion allowed): one stage, four states, chosen by scroll. */
 .loop.pinned .loop-body{display:grid;grid-template-columns:44px minmax(0,4.6fr) minmax(0,7.4fr);gap:0 48px;align-items:center;height:min(640px,calc(100vh - 260px))}
@@ -91,7 +89,7 @@
 /* ---------- The check ---------- */
 .vcheck{padding:150px 0 0}
 .check-grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:64px;align-items:center}
-.check-copy p:not(.k){color:var(--text-2);font-size:17px;margin-top:26px;max-width:30em}
+.check-copy p{color:var(--text-2);font-size:17px;margin-top:26px;max-width:30em}
 .specimen{margin:0;padding:8px 26px 18px;background:var(--surface);border:1px solid var(--border);border-radius:20px;box-shadow:var(--shadow-lg)}
 .sp-row{padding:20px 0;border-bottom:1px solid var(--border)}
 .sp-row p{font-size:clamp(16px,1.35vw,19px);line-height:1.45;letter-spacing:-.01em}
@@ -133,7 +131,7 @@
 .node .i{width:24px;height:24px}
 .arch li:first-child .node::after{content:"";position:absolute;right:-8px;top:-4px;width:18px;height:18px;border-radius:50%;background:var(--vermilion);border:3px solid var(--bg)}
 .arch p{color:var(--text-2);margin-top:6px;max-width:26em}
-.caveat{margin-top:56px;padding:22px 26px;border-left:3px solid var(--vermilion);background:var(--surface);border-radius:0 14px 14px 0;color:var(--text-2);font-size:15px;max-width:900px}
+.caveat{margin-top:56px;padding:22px 26px;border:1px solid var(--border);background:var(--surface);border-radius:16px;color:var(--text-2);font-size:15px;max-width:900px}.caveat b{color:var(--text)}
 
 /* ---------- Start ---------- */
 .start{padding:150px 0 0}

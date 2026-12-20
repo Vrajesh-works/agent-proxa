@@ -94,7 +94,7 @@ if (!reduce && gsap && ScrollTrigger) {
   });
 
   // ---- Supporting blocks rise in once, in small batches. ----
-  const blocks = '.facts dl > div, .check-copy p:not(.k), .limits > div, .gate-cols > div, .arch li, .caveat, .sc, .faq-list details, .final p, .final .ctas, .foot-in > *';
+  const blocks = '.facts dl > div, .check-copy p, .limits > div, .gate-cols > div, .arch li, .caveat, .sc, .faq-list details, .final p, .final .ctas, .foot-in > *';
   gsap.set(blocks, { opacity: 0, y: 28 });
   ScrollTrigger.batch(blocks, { start: 'top 90%', once: true, onEnter: b => gsap.to(b, { opacity: 1, y: 0, duration: .9, ease: 'expo.out', stagger: .08 }) });
 
