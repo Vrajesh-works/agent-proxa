@@ -40,11 +40,18 @@ async function fills() {
 async function renderFills() {
   const list = await fills();
   if (!list.length) { $('fl').innerHTML = 'No approved resumes waiting. In the Proxa app, approve a resume, then click <b>Autofill</b>.'; return; }
+  // What Fill will put in the form is shown before the click: the contact values, and the exact PDF behind View resume.
+  const values = r => ['fullName', 'email', 'phone', 'location', 'linkedin', 'github', 'website'].map(k => r.fields?.[k]).filter(Boolean).join(' · ');
   $('fl').innerHTML = list.map((r, i) => `<div class="job"><b>${esc(r.title)}</b><span class="mut">${esc(r.company)}. Approval valid until ${esc(until(r.validUntil))}.</span>
-    <div class="row"><button data-fill="${i}">Fill this tab</button>${r.formUrl ? `<button class="sec" data-open="${i}">Open form</button>` : ''}</div></div>`).join('')
+    <span class="mut">Will fill: ${esc(values(r))}</span>
+    <div class="row"><button data-fill="${i}">Fill this tab</button>${r.formUrl ? `<button class="sec" data-open="${i}">Open form</button>` : ''}<button class="sec" data-view="${i}">View resume</button></div></div>`).join('')
     + '<p class="mut" style="margin-top:10px">Fill sets your name, email, phone, location and links from your master resume and attaches the approved resume. Some sites read the file as soon as it is attached. Proxa never submits: check every field, then submit the form yourself.</p>'
     + '<button class="sec" id="fill-clear">Clear all</button>';
   document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => chrome.tabs.create({ url: list[b.dataset.open].formUrl }));
+  document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => {
+    const bytes = Uint8Array.from(atob(list[b.dataset.view].pdf.base64), c => c.charCodeAt(0));
+    chrome.tabs.create({ url: URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })) });
+  });
   document.querySelectorAll('[data-fill]').forEach(b => b.onclick = () => fillTab(list[b.dataset.fill]).catch(e => say(`<span class="bad">${esc(e.message)}</span>`)));
   $('fill-clear').onclick = async () => { await chrome.storage.local.set({ fills: {} }); say(''); renderFills(); };
 }

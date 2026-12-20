@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 
 const stub = new Proxy(function () {}, { get: (t, k) => (k === 'then' ? undefined : stub), apply: () => stub });
 globalThis.chrome = stub;
-const { fromApp, PAGE_OPS, ATS, handoffError, MAX_PDF } = await import('../proxa-extension/background.js');
+const { fromApp, PAGE_OPS, ATS, handoffError, pdfIntact, MAX_PDF } = await import('../proxa-extension/background.js');
 
 test('S1 only the Proxa app origins may call page ops', () => {
   for (const url of ['http://localhost:8080/app/', 'https://vrajesh-works.github.io/proxa/app/#/home']) assert.ok(fromApp({ url }), url);
@@ -36,4 +36,14 @@ test('C6c the extension accepts only a fresh, bounded PDF handoff', () => {
   assert.equal(handoffError({ ...ok, pdf: { base64: btoa('<html>') } }, now), 'not a PDF');
   assert.equal(handoffError({ ...ok, pdf: { base64: 'JVBERi0x' + 'A'.repeat(Math.ceil(MAX_PDF * 4 / 3)) } }, now), 'too large');
   assert.equal(handoffError(null, now), 'no job');
+});
+
+// Security review of 2ad199a (2026-12-20): the extension recomputes the PDF's SHA-256 instead of trusting the page's.
+test('C6c the extension refuses a handoff whose PDF does not match its SHA-256', async () => {
+  const b64 = btoa('%PDF-1.4 fixture');
+  const sha = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('%PDF-1.4 fixture')))].map(x => x.toString(16).padStart(2, '0')).join('');
+  assert.equal(await pdfIntact({ base64: b64, sha256: sha }), true);
+  assert.equal(await pdfIntact({ base64: b64, sha256: sha.replace(/^./, c => (c === '0' ? '1' : '0')) }), false);
+  assert.equal(await pdfIntact({ base64: btoa('%PDF-1.4 swapped'), sha256: sha }), false);
+  assert.equal(await pdfIntact({ base64: b64 }), false);
 });

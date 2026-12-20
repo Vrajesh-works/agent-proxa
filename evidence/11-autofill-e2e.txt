@@ -1,5 +1,5 @@
 # Autofill E2E with the real unpacked extension (v0.7.0) in Playwright's Chromium 1255, --headless=new, fresh profile.
-# Run by Claude on 2026-12-20T16:47:28Z against proxa-web on localhost:8080 (demo account, Replay model, fictional Alex Rivera).
+# Run by Claude on 2026-12-20T16:50:44Z against proxa-web on localhost:8080 (demo account, Replay model, fictional Alex Rivera).
 # Script: evidence/e2e/autofill-extension-e2e.mjs (needs playwright-core, installed outside the repo).
 # Not covered here: Chrome's permission prompt and the fill on a live job site (Vrajesh checks those in their own Chrome).
 
@@ -26,7 +26,7 @@ staged in extension: [ 'lv:acme:abc-123' ] {
   },
   hoursValid: '24.00'
 }
-side panel autofill card: Autofill Software Engineer, New Grad Acme. Approval valid until Dec 21, 11:47 AM. Fill this tab Open form Fill sets your name, email, phone, location and links from your master resume and attaches the approved resume. Some sites read the file as soon as it is attached. Proxa never submits: check eve
+side panel autofill card: Autofill Software Engineer, New Grad Acme. Approval valid until Dec 21, 11:50 AM. Will fill: Alex Rivera · alex.rivera@example.com · (555) 010-0142 · Boston, MA · https://github.com/alexrivera-demo Fill this tab Open form View resume Fill sets your name, email, phone, location and links from your ma
 fill on a non-form tab: 
 after Refuse, staged: []
 side panel after refuse: No approved resumes waiting. In the Proxa app, approve a resume, then click Autofill.

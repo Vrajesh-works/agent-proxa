@@ -34,4 +34,15 @@ Defects found while taking these, and fixed before the commit that added them:
   were darkened, now 4.8:1 or more. The landing install cards overflowed on phones (an inline 3-column grid).
 - The sample PDF first lost the end of its long skills line: text past the page edge is not extracted by pdf.js. The generator now wraps lines.
 
+Autofill (C6), run by Claude on 2026-12-20, fictional data only:
+
+- `e2e-24-autofill-fixture.png`: `proxa-extension/fill.js` run on `tests/forms/application-form.html`, a fixture form that imitates Greenhouse and Lever markup (not a real site). It filled first and last name, phone, location and GitHub, and attached the PDF (`%PDF-1.4`, 2586 bytes). It kept the email the user had typed. It left the cover letter, current company, referrer, "how did you hear", "why us" and the work-authorization radios empty, and reported 3 required fields left. It never submitted.
+- `e2e-25-job-autofill-button.png`: the job page after Approve in the Playwright browser, which has no extension, so Autofill is disabled with the reason. Download PDF saved `Alex Rivera - Robinhood.pdf`, and pdf.js read it back.
+- `e2e-26-autofill-sent.png` and `e2e-27-sidepanel-autofill.png`: the real unpacked extension (v0.7.0) in Chromium, using script `autofill-extension-e2e.mjs`, with output in `../11-autofill-e2e.txt`.
+  - After Approve, Autofill was enabled. It handed off to the extension and opened `https://jobs.lever.co/acme/abc-123/apply`.
+  - The extension stored the record: the PDF, its SHA-256 and the contact fields, valid for 24.00 hours.
+  - The side panel listed the record.
+  - Refuse in the app removed it from the extension.
+- Not covered by these runs: Chrome's permission prompt, and a fill on a live job site. Both need a person at a real Chrome.
+
 Seen and not fixed (recorded for the evaluation): "Remote - Estonia" passed the US-only screen, the same gap as "Belgrade, Serbia" in the eval snapshot.

@@ -70,6 +70,14 @@ export function handoffError(r, now = Date.now()) {
   if (b.length * 3 / 4 > MAX_PDF) return 'too large';
   return '';
 }
+// The PDF must match the SHA-256 it came with, recomputed here, not taken from the page (security review of 2ad199a).
+export async function pdfIntact(pdf) {
+  try {
+    const bytes = Uint8Array.from(atob(pdf.base64), c => c.charCodeAt(0));
+    const hex = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(b => b.toString(16).padStart(2, '0')).join('');
+    return typeof pdf.sha256 === 'string' && hex === pdf.sha256;
+  } catch { return false; }
+}
 const cap = (v, n = 300) => String(v ?? '').slice(0, n);
 const FIELDS = ['firstName', 'lastName', 'fullName', 'email', 'phone', 'location', 'linkedin', 'github', 'website'];
 const onAts = u => { try { const x = new URL(u); return x.protocol === 'https:' && ATS.some(p => x.origin === new URL(p.replace('*', '')).origin); } catch { return false; } };
@@ -77,6 +85,7 @@ const live = (fills, now = Date.now()) => Object.fromEntries(Object.entries(fill
 async function handoff(r) {
   const err = handoffError(r);
   if (err) throw new Error(`Handoff refused: ${err}`);
+  if (!(await pdfIntact(r.pdf))) throw new Error('Handoff refused: the PDF does not match its SHA-256');
   const rec = {
     jobId: cap(r.jobId, 200), company: cap(r.company, 120), title: cap(r.title, 200), formUrl: onAts(r.formUrl) ? cap(r.formUrl, 500) : '',
     fields: Object.fromEntries(FIELDS.map(k => [k, cap(r.fields?.[k])])), resumeHash: cap(r.resumeHash, 64), validUntil: r.validUntil,
