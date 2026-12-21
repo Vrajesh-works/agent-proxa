@@ -37,7 +37,9 @@ const errors = [];
 try {
   const app = await ctx.newPage();
   app.on('pageerror', e => errors.push(e.message));
-  app.on('console', m => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && errors.push(m.text()));
+  // Google's sign-in script logs this when http://localhost:8080 is not an authorized origin of the client ID:
+  // Google Cloud setup, not the app. The test signs in with the local test account.
+  app.on('console', m => m.type() === 'error' && !/Failed to load resource|GSI_LOGGER]: The given origin is not allowed/.test(m.text()) && errors.push(m.text()));
   await app.goto('http://localhost:8080/app/#/home?demo=1');
   await app.waitForSelector('.nav[data-n="feed"]');
   await app.evaluate(async () => { const db = await import('/js/db.js'); await db.kvSet('criteria', { ...(await db.kvGet('criteria')), boards: 'lever:acme-labs, ashby:globex' }); });

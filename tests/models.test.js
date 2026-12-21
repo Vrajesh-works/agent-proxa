@@ -74,6 +74,15 @@ test('C13a on Windows the real program is picked and its arguments are quoted fo
   assert.throws(() => host.quoteWin('a"b'), /quote/);
 });
 
+test('C13a Gemini is coming soon: it cannot be connected and the connector refuses to run it', async () => {
+  assert.equal(PROVIDERS.gemini.soon, true);
+  for (const p of ['claude', 'codex']) assert.ok(!PROVIDERS[p].soon, p);
+  assert.deepEqual(plain(cleanPrefs({ connected: ['gemini', 'codex'], default: 'gemini', backup: 'codex' })).connected, ['codex']);
+  assert.equal(cleanPrefs({ connected: ['gemini', 'codex'], default: 'gemini' }).default, 'codex');
+  await assert.rejects(host.ops.ask({ provider: 'gemini', system: 's', user: 'u' }), /Gemini CLI is not supported by Proxa yet/);
+  await assert.rejects(host.ops.login({ provider: 'gemini' }), /Gemini CLI is not supported by Proxa yet/);
+});
+
 // ---- C13b default and backup ----
 test('C13b prefs: connected tools, one default, at most one backup, a known model each', () => {
   assert.deepEqual(plain(cleanPrefs(undefined)), plain(DEFAULT_PREFS));
@@ -85,7 +94,7 @@ test('C13b prefs: connected tools, one default, at most one backup, a known mode
   assert.equal(cleanPrefs({ connected: ['codex'], default: 'codex', backup: 'gemini' }).backup, '', 'backup must be connected');
   assert.deepEqual(plain(cleanPrefs({ connected: [] })), { connected: [], default: '', backup: '', model: { claude: 'sonnet', codex: 'default', gemini: 'default' } });
   assert.deepEqual(order(p), ['claude', 'codex']);
-  assert.deepEqual(order(cleanPrefs({ connected: ['gemini'] })), ['gemini']);
+  assert.deepEqual(order(cleanPrefs({ connected: ['gemini'] })), [], 'Gemini is not offered yet');
   assert.equal(modelOf(p, 'claude'), 'opus');
 });
 

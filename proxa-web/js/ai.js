@@ -1,5 +1,5 @@
 // The model behind every resume, repair, master import and chat (C13b): the user's own tools on this computer (Claude
-// Code, Codex CLI, Gemini CLI) through the Proxa extension and connector, default first, backup on failure; or the
+// Code, Codex CLI) through the Proxa extension and connector, default first, backup on failure; or the
 // labelled Replay model in test mode. No key or credential is ever in the page.
 import { getSettings } from './db.js';
 import * as bridge from './bridge.js';

@@ -3,4 +3,4 @@
 // with Authorized JavaScript origins http://localhost:8080 and https://proxafor.me.
 // The extension trusts only localhost:8080 and proxafor.me (S12), never the shared github.io origin
 // While it is empty, the sign-in page says Google sign-in is not set up.
-export const GOOGLE_CLIENT_ID = '';
+export const GOOGLE_CLIENT_ID = '664072403978-k47bgi75osd1v46biun9286kqgbdgq7t.apps.googleusercontent.com';

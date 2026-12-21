@@ -16,7 +16,7 @@ import { fit } from './core/match.js';
 import { rankFeed } from './core/feed.js';
 import { copilotPrompt, checkReply } from './core/copilot.js';
 import { newSession, addStep, addChat, withSession, latest, agentList, homeQueue, logEvents } from './core/session.js';
-import { PROVIDERS, MODEL_NAMES, cleanPrefs, label } from './core/models.js';
+import { PROVIDERS, AVAILABLE, MODEL_NAMES, cleanPrefs, label } from './core/models.js';
 import { STAGES, stageOf, moveTo, setNotes, board, summary, toCsv, applyMarks, localDay } from './core/tracker.js';
 import { normalizeMaster, masterPrompt } from './core/master.js';
 import { checkMasterSource } from './core/trace.js';
@@ -116,7 +116,7 @@ async function home() {
   const setup = [
     [!!m, 'Add your master resume', 'Every resume is built only from it', '#/profile/master'],
     [!!conn.extension, 'Install the Proxa extension', 'It connects your model and fills application forms', '#/profile/models'],
-    [conn.ready, 'Connect a model', 'Claude, ChatGPT or Gemini on your computer, through the extension and the local connector', '#/profile/models'],
+    [conn.ready, 'Connect a model', 'Claude or ChatGPT on your computer, through the extension and the local connector', '#/profile/models'],
   ].filter(([ok]) => !ok);
   const tiles = [['Matches', found?.jobs.length || 0, 'target', '#/jobs'], ['To review', all.filter(j => statusOf(j) === 'ready').length, 'file', '#/agent'], ['To apply', sum.approved, 'autofill', '#/tracker'],
     ['Applied', sum.applied, 'calendar', '#/tracker'], ['Interviewing', sum.interviewing, 'users', '#/tracker'], ['Offers', sum.offer, 'award', '#/tracker']];
@@ -706,7 +706,6 @@ async function answers() {
 const LIMIT = {
   claude: 'Runs with every tool turned off: it reads the prompt and writes an answer, nothing else.',
   codex: 'Codex has no single switch for its tools, so Proxa turns off each one that acts: the shell, commands, apps, browser, images, plugins and web search. It runs in a read-only sandbox in an empty temporary folder, so it cannot change files. A tool added in a later Codex version could still be on until Proxa turns it off too.',
-  gemini: 'Runs non-interactively in an empty temporary folder. Tools that need approval do not run; read-only tools stay on. Not yet tested by Proxa on a real computer.',
 };
 let connectOpen = false;
 async function saveModels(patch) {
@@ -732,20 +731,20 @@ async function models() {
       <div class="flex wrapf md-act">${p === prefs.default ? '' : `<button class="btn sm" data-def="${p}">Make default</button>`}${p === prefs.default ? '' : p === prefs.backup ? '<button class="btn sm" data-nobackup>No backup</button>' : `<button class="btn sm" data-backup="${p}">Make backup</button>`}<button class="btn sm ghost" data-rm="${p}">Remove</button></div>
     </div></div>`;
   };
-  const more = Object.keys(PROVIDERS).filter(p => !prefs.connected.includes(p));
+  const more = AVAILABLE.filter(p => !prefs.connected.includes(p)), soon = Object.keys(PROVIDERS).filter(p => PROVIDERS[p].soon);
   const steps = [
     ['Add the extension', 'chrome://extensions, turn on Developer mode, Load unpacked, choose the proxa-extension folder', c.extension],
     ['Install the connector', 'Run proxa-connector/install.ps1 (Windows) or install.sh (Mac), then restart Chrome', c.connector],
-    ['Sign in to a model tool', 'Claude Code, Codex CLI or Gemini CLI, with your own account', false]];
+    ['Sign in to a model tool', 'Claude Code or Codex CLI, with your own account', false]];
   const setup = !c.extension || !c.connector ? `<div class="card md-setup"><div class="card-h"><h3>Set up once</h3><span class="chip c-queued">${!c.extension ? 'Extension missing' : /out of date/.test(c.error) ? 'Connector out of date' : 'Connector missing'}</span></div><div class="card-b">${/out of date/.test(c.error) ? `<div class="banner bad">${icon('alert')}<div class="grow">${esc(c.error)}</div></div>` : ''}<div class="steps">${steps.map(([t, d, done], i) => `<div class="step"><span class="n ${done ? 'done' : ''}">${done ? icon('check') : i + 1}</span><div><b>${t}</b><span>${d}</span></div></div>`).join('')}</div></div></div>` : '';
-  const picker = connectOpen && more.length ? `<div class="card md-pick"><div class="card-h"><h3>Connect a model</h3><button class="btn sm ghost" id="md-x" aria-label="Close">${icon('x')}</button></div><div class="card-b"><div class="md-opts">${more.map(p => `<button class="md-opt" data-add="${p}"><b>${esc(PROVIDERS[p].name)}</b><span>${esc(PROVIDERS[p].cli)} · ${esc(PROVIDERS[p].by)}</span>${tool(p).installed ? '<span class="chip c-offer">Found on this computer</span>' : c.connector ? '<span class="chip c-queued">Not installed</span>' : ''}</button>`).join('')}</div>
+  const picker = connectOpen && more.length ? `<div class="card md-pick"><div class="card-h"><h3>Connect a model</h3><button class="btn sm ghost" id="md-x" aria-label="Close">${icon('x')}</button></div><div class="card-b"><div class="md-opts">${more.map(p => `<button class="md-opt" data-add="${p}"><b>${esc(PROVIDERS[p].name)}</b><span>${esc(PROVIDERS[p].cli)} · ${esc(PROVIDERS[p].by)}</span>${tool(p).installed ? '<span class="chip c-offer">Found on this computer</span>' : c.connector ? '<span class="chip c-queued">Not installed</span>' : ''}</button>`).join('')}${soon.map(p => `<button class="md-opt" disabled data-soon="${p}"><b>${esc(PROVIDERS[p].name)}</b><span>${esc(PROVIDERS[p].cli)} · ${esc(PROVIDERS[p].by)}</span><span class="chip">Coming soon</span></button>`).join('')}</div>
     <p class="hint">Proxa runs the tool you already use, signed in with your own account and plan.</p></div></div>` : '';
   const shown = [prefs.default, prefs.backup, ...prefs.connected].filter((p, i, a) => p && a.indexOf(p) === i);
   pbody().innerHTML = `<div class="fade"><div class="head sub"><div><h2>Models</h2><p class="lead">Every resume, repair, master import, chat and draft answer goes to your default model. If a call to it fails, the same request goes once to your backup. Each runs on this computer with your own plan; Proxa has no server and no model of its own.</p></div>
     <div class="flex"><button class="btn" id="s-chk">${icon('refresh')}Check again</button>${more.length ? `<button class="btn pri" id="md-add" aria-expanded="${connectOpen}">${icon('plus')}Connect a model</button>` : ''}</div></div>
   ${auth.current()?.e2e ? `<div class="banner warn md-test">${icon('alert')}<div class="grow"><b>Test mode.</b> ${c.replay ? 'This local test account uses the Replay model. Switch to try the real models below.' : 'This local test account uses the real models below.'}</div><button class="btn sm" id="md-replay">${c.replay ? 'Use the real models' : 'Back to the Replay model'}</button></div>` : ''}
   ${picker}${setup}
-  ${shown.length ? `<div class="grid-2 md-grid">${shown.map(card).join('')}</div>` : `<div class="card">${empty('plug', 'No model connected', 'Connect Claude, ChatGPT or Gemini. Proxa needs one to write resumes.')}</div>`}
+  ${shown.length ? `<div class="grid-2 md-grid">${shown.map(card).join('')}</div>` : `<div class="card">${empty('plug', 'No model connected', 'Connect Claude or ChatGPT. Proxa needs one to write resumes.')}</div>`}
   </div>`;
   $('#s-chk').onclick = () => models();
   $('#md-replay') && ($('#md-replay').onclick = async () => { await db.kvSet('settings', { ...(await db.getSettings()), provider: c.replay ? 'local' : 'replay' }); await refreshConn(); renderTop(); models(); });

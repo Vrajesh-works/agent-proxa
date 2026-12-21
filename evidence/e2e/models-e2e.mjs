@@ -1,11 +1,11 @@
 // C13 E2E: any local model, one account, one session. The real app, the real unpacked extension and the real Proxa
-// Connector in Chromium, calling the model tools installed on this computer (Claude Code and Codex CLI signed in;
-// Gemini CLI not installed, which is what makes the backup answer).
-// Flow: local test sign-in -> Profile, Models: Claude found, + Connect a model adds ChatGPT (backup) and Gemini, Gemini
-// made default -> the side panel shows the same account and models -> real models on -> Create resume: Gemini fails,
-// ChatGPT answers, the session says so -> approve -> Apply with autofill opens the form -> side panel Fill, Draft
-// answers (real models again), "I submitted it" -> the app appends those to the same session and moves it to Applied
-// -> sign out clears the side panel.
+// Connector in Chromium, calling the model tools installed on this computer: Codex CLI signed in for real, and a
+// stand-in for Claude Code that fails every call (shim 5), which is what makes the backup answer.
+// Flow: local test sign-in -> Profile, Models: Claude found and default, + Connect a model adds ChatGPT (backup) and
+// shows Gemini as Coming soon -> the side panel shows the same account and models -> real models on -> Create resume:
+// Claude fails, ChatGPT answers, the session says so -> approve -> Apply with autofill opens the form -> side panel
+// Fill, Draft answers (real models again), "I submitted it" -> the app appends those to the same session and moves it
+// to Applied -> sign out clears the side panel.
 //
 // Test shims, all outside the code under test:
 // 1. The extension is copied to a temp folder with https://*/* as a host permission: it stands in for the user
@@ -15,6 +15,8 @@
 //    connector; its old value is put back at the end. Google Chrome's own key is not touched.
 // 4. Headless Chromium counts every page as visible and focused, so coming back to the app tab is the event Chrome
 //    fires then (visibilitychange), dispatched on the app page.
+// 5. Controlled failure: PROXA_CLAUDE_PATH points the connector at a stand-in that says it is signed in (so Models
+//    shows Claude Ready) but fails every call, as an outage would. The real Claude Code is not run.
 // Screenshots never show an email: the Models page and the side panel show plans only, and the test account has none.
 //
 // Run: npm run serve (port 8080), then
@@ -45,6 +47,10 @@ writeFileSync(join(HOSTDIR, 'host.bat'), `@echo off\r\n"${process.execPath}" "${
 writeFileSync(join(HOSTDIR, 'com.proxa.connector.json'), JSON.stringify({ name: 'com.proxa.connector', description: 'Proxa Connector (E2E)', path: join(HOSTDIR, 'host.bat'), type: 'stdio',
   allowed_origins: [`chrome-extension://${JSON.parse(readFileSync(fileURLToPath(new URL('../../proxa-connector/extension-id.json', import.meta.url)), 'utf8')).id}/`] }));
 execFileSync('reg', ['add', KEY, '/ve', '/t', 'REG_SZ', '/d', join(HOSTDIR, 'com.proxa.connector.json'), '/f']);
+// Shim 5.
+const FAKE_CLAUDE = join(HOSTDIR, 'claude.cmd');
+writeFileSync(FAKE_CLAUDE, ['@echo off', 'if "%~1"=="auth" goto status', 'echo Simulated outage for this test 1>&2', 'exit /b 1', ':status',
+  'echo {"loggedIn":true,"subscriptionType":"test"}', 'exit /b 0', ''].join('\r\n'));
 
 const EXT = mkdtempSync(join(tmpdir(), 'proxa-ext-'));
 cpSync(SRC, EXT, { recursive: true });
@@ -53,7 +59,7 @@ manifest.host_permissions = ['https://*/*'];   // shim 1
 writeFileSync(join(EXT, 'manifest.json'), JSON.stringify(manifest, null, 2));
 
 const ctx = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), 'proxa-e2e-')), {
-  executablePath: EXE, headless: false, viewport: { width: 1360, height: 860 },
+  executablePath: EXE, headless: false, viewport: { width: 1360, height: 860 }, env: { ...process.env, PROXA_CLAUDE_PATH: FAKE_CLAUDE },
   args: ['--headless=new', `--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`],
 });
 ctx.setDefaultTimeout(20000);
@@ -78,7 +84,9 @@ try {
   // ---- App: test sign-in, master from the sample (Replay model) ----
   const app = await ctx.newPage();
   app.on('pageerror', e => errors.push(`app: ${e.message}`));
-  app.on('console', m => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && errors.push(`app: ${m.text()}`));
+  // Google's sign-in script logs this when http://localhost:8080 is not an authorized origin of the client ID:
+  // Google Cloud setup, not the app. The test signs in with the local test account.
+  app.on('console', m => m.type() === 'error' && !/Failed to load resource|GSI_LOGGER]: The given origin is not allowed/.test(m.text()) && errors.push(`app: ${m.text()}`));
   await app.goto(`${APP}#/home?e2e=1`); await app.reload();
   await app.waitForSelector('.nav[data-n="agent"]');
   await app.evaluate(() => { location.hash = '#/profile/master'; });
@@ -97,24 +105,21 @@ try {
   await app.click('#md-add');
   await app.waitForSelector('.md-pick');
   const pick = flat(await app.locator('.md-pick').innerText());
-  expect('Connect a model offers ChatGPT (found here) and Gemini (not installed)', /ChatGPT Codex CLI · OpenAI Found on this computer/.test(pick) && /Gemini Gemini CLI · Google Not installed/.test(pick), pick);
+  expect('Connect a model offers ChatGPT (found here) and lists Gemini as Coming soon', /ChatGPT Codex CLI · OpenAI Found on this computer/.test(pick) && /Gemini Gemini CLI · Google Coming soon/.test(pick), pick);
+  expect('Gemini cannot be picked', await app.locator('[data-soon="gemini"]').isDisabled() && !(await app.locator('[data-add="gemini"]').count()), '');
   await app.evaluate(() => document.querySelector('.toasts')?.remove()); await settle(app); await shot(app, 'e2e-60-models-connect.png');
   await app.click('[data-add="codex"]');
   await app.waitForSelector('.md[data-p="codex"]');
   const codexCard = flat(await app.locator('.md[data-p="codex"]').innerText());
   expect('ChatGPT becomes the backup, Ready on the ChatGPT plan', /Backup/.test(codexCard) && /Ready, ChatGPT plan/.test(codexCard), codexCard);
   expect('the Codex card states its lock and its limit honestly', /turns off each one that acts/.test(codexCard) && /later Codex version/.test(codexCard), codexCard);
-  await app.click('#md-add'); await app.click('[data-add="gemini"]');
-  await app.waitForSelector('.md[data-p="gemini"]');
-  await app.click('[data-def="gemini"]');
-  await app.waitForFunction(() => /Default/.test(document.querySelector('.md[data-p="gemini"]')?.innerText || ''));
   const order = await app.locator('.md-grid .md').evaluateAll(els => els.map(e => e.dataset.p));
-  expect('Gemini default, ChatGPT backup, Claude connected, in that order', JSON.stringify(order) === '["gemini","codex","claude"]', order);
-  expect('Gemini shows it is not installed, with where to get it', /Gemini CLI not found on this computer/.test(await app.locator('.md[data-p="gemini"]').innerText()), '');
+  expect('Claude default, ChatGPT backup, in that order', JSON.stringify(order) === '["claude","codex"]', order);
+  expect('with every tool connected, Connect a model is gone', !(await app.locator('#md-add').count()), '');
   await app.click('#md-replay');
   await app.waitForFunction(() => /uses the real models below/.test(document.querySelector('.md-test')?.innerText || ''));
   const conn = flat(await app.locator('#conn').innerText());
-  expect('the sidebar says the backup answers while the default is not ready', /ChatGPT/.test(conn) && /Backup: Gemini not ready/.test(conn), conn);
+  expect('the sidebar names the default and the backup', /Claude/.test(conn) && /Default, backup ChatGPT/.test(conn), conn);
   expect('no test mode bar once real models are on', !(await app.locator('#demobar').innerText()).trim(), await app.locator('#demobar').innerText());
   const modelsText = await app.locator('#pbody').innerText();
   expect('the Models page shows no email', noEmail(modelsText), '');
@@ -133,12 +138,12 @@ try {
   await panel.waitForFunction(() => /Default/.test(document.getElementById('ac').innerText), null, { timeout: 30000 });
   const acct = flat(await panel.locator('#acct').innerText());
   expect('the side panel shows the app\'s account', /Test User/.test(acct) && /Local test account/.test(acct), acct);
-  expect('and the app\'s models with their status', /Gemini Gemini CLI Default Not installed on this computer/.test(acct) && /ChatGPT Codex CLI Backup Ready, ChatGPT plan/.test(acct) && /Claude Claude Code Connected Ready/.test(acct), acct);
+  expect('and the app\'s models with their status', /Claude Claude Code Default Ready, test plan/.test(acct) && /ChatGPT Codex CLI Backup Ready, ChatGPT plan/.test(acct) && !/Gemini/.test(acct), acct);
   expect('the side panel has no API key and no model picker', !(await panel.locator('#k, #ccm, #c-key').count()), '');
   expect('the side panel shows no email', noEmail(acct), acct);
   await settle(panel); await panel.locator('#acct').screenshot({ path: join(HERE, 'e2e-62-sidepanel-account.png') });
 
-  // ---- Create resume with the real models: Gemini fails, ChatGPT answers (C13b) ----
+  // ---- Create resume with the real models: Claude fails, ChatGPT answers (C13b) ----
   await app.click('.nav[data-n="jobs"]');
   await app.waitForSelector('#crit[open]');
   await app.fill('#c-boards', 'lever:acme-labs');
@@ -154,12 +159,12 @@ try {
   await app.click('.tabs [data-t="log"]');
   const steps = flat(await app.locator('.lg').first().innerText());
   log('log:', steps.slice(0, 700));
-  expect('the session asks the default model by name', /Asked your default model \(Gemini\) to write the resume/.test(steps), steps);
-  expect('the default\'s failure is recorded with its reason', /Gemini failed \(Gemini CLI is not installed on this computer\), so the same request went to your backup/.test(steps), steps);
+  expect('the session asks the default model by name', /Asked your default model \(Claude\) to write the resume/.test(steps), steps);
+  expect('the default\'s failure is recorded with its reason', /Claude failed \(Simulated outage for this test\), so the same request went to your backup/.test(steps), steps);
   expect('the backup\'s answer is recorded as ChatGPT\'s', /ChatGPT answered \([\d,]+ characters\)/.test(steps), steps);
   const ready = /Resume ready for your review/.test(steps);
   expect('the real resume passes the truthfulness check (or the session says why not)', ready || /still fails the check/.test(steps), steps);
-  await app.locator('.lg-d summary').first().click();
+  await app.locator('.lg').first().getByText(/so the same request went to your backup/).scrollIntoViewIfNeeded();
   await settle(app); await shot(app, 'e2e-63-agent-fallback.png');
 
   // If the real resume failed the check, the autofill part uses a Replay resume for a second try.
@@ -198,7 +203,7 @@ try {
   await panel.waitForFunction(() => /Marked as applied/.test(document.getElementById('mark-row')?.innerText || ''));
   const events = await sw.evaluate(() => chrome.storage.local.get('events').then(r => r.events));
   expect('three events wait for the app: fill, draft, applied, all in this session', JSON.stringify(events.map(e => e.kind)) === '["fill","draft","applied"]' && events.every(e => e.sessionId === sessionId), events);
-  expect('the draft event says which model drafted (the backup, after Gemini failed)', /^ChatGPT drafted \d answers? for 2 open questions \(backup: Gemini failed\)/.test(events[1]?.text || ''), events[1]?.text);
+  expect('the draft event says which model drafted (the backup, after Claude failed)', /^ChatGPT drafted \d answers? for 2 open questions \(backup: Claude failed\)/.test(events[1]?.text || ''), events[1]?.text);
   await panel.setViewportSize({ width: 380, height: 2200 }); await settle(panel); await panel.locator('#fill').screenshot({ path: join(HERE, 'e2e-64-sidepanel-filled.png') }); await panel.setViewportSize({ width: 380, height: 860 });
 
   // ---- The app takes the events into the same session and moves the job to Applied ----

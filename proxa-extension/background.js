@@ -19,7 +19,7 @@ chrome.action.onClicked.addListener(tab => chrome.sidePanel.open({ windowId: tab
 chrome.sidePanel.setPanelBehavior?.({ openPanelOnActionClick: true }).catch(() => {});
 
 // ---- Models (C13a, C13c) ----
-// The user's own model tools (Claude Code, Codex CLI, Gemini CLI) through the local Proxa Connector, with their own plans.
+// The user's own model tools (Claude Code, Codex CLI) through the local Proxa Connector, with their own plans.
 const HOST = 'com.proxa.connector';
 const native = (op, payload = {}) => new Promise((res, rej) => {
   chrome.runtime.sendNativeMessage(HOST, { op, payload }, r => {

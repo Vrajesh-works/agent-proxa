@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Proxa Connector: Chrome native messaging host that runs the user's own, unmodified model command line tools:
-// Claude Code, Codex CLI (ChatGPT) or Gemini CLI (C13a). Proxa never sees or stores a credential; each tool signs in
-// through its own flow (`claude auth login`, `codex login`, `gemini`).
+// Claude Code or Codex CLI (ChatGPT) (C13a; Gemini CLI is refused for now, see SOON). Proxa never sees or stores a
+// credential; each tool signs in through its own flow (`claude auth login`, `codex login`).
 const { spawn, execFileSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
@@ -16,6 +16,13 @@ const WIN = process.platform === 'win32';
 // The model names each tool accepts; anything else is the first (the tool's default for Codex and Gemini).
 const MODELS = { claude: ['sonnet', 'opus', 'haiku'], codex: ['default'], gemini: ['default'] };
 const NAMES = { claude: 'Claude Code', codex: 'Codex CLI', gemini: 'Gemini CLI' };
+// Gemini CLI keeps its read-only tools on and can load the user's own MCP servers and GEMINI.md, so until Proxa can
+// lock it down as tightly as the others the connector refuses to run it (C13a). Its status is still reported.
+const SOON = ['gemini'];
+function usable(provider) {
+  if (!MODELS[provider]) throw new Error(`Unknown provider: ${provider}`);
+  if (SOON.includes(provider)) throw new Error(`${NAMES[provider]} is not supported by Proxa yet. Use Claude Code or Codex CLI.`);
+}
 
 // `where` (Windows) lists every match; npm installs a shell script and a .cmd side by side, and only the .exe or .cmd
 // runs from Windows.
@@ -112,7 +119,7 @@ const ops = {
     return out;
   },
   async login({ provider = 'claude' } = {}) {
-    if (!MODELS[provider]) throw new Error(`Unknown provider: ${provider}`);
+    usable(provider);
     const bin = findBin(provider);
     if (!bin) throw new Error(`${NAMES[provider]} is not installed`);
     // Opens the tool's own sign-in in a visible terminal. Proxa never touches the credentials.
@@ -123,7 +130,7 @@ const ops = {
     return { started: true };
   },
   async ask({ provider = 'claude', system = '', user = '', model = '' }) {
-    if (!MODELS[provider]) throw new Error(`Unknown provider: ${provider}`);
+    usable(provider);
     const bin = findBin(provider);
     if (!bin) throw new Error(`${NAMES[provider]} is not installed on this computer.`);
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'proxa-'));

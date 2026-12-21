@@ -17,13 +17,13 @@ confirm. Then one flow, in five tabs:
 
 **Home** shows what needs you; **Profile** holds the master resume, the answers forms ask for, your models and settings.
 There is no Proxa server. The web app is static files; your data stays in your browser; the model is one you already
-use on your computer, signed in with your own account: Claude Code, Codex CLI (ChatGPT) or Gemini CLI, reached through
-the Proxa extension and a small local connector. You pick a default and a backup.
+use on your computer, signed in with your own account: Claude Code or Codex CLI (ChatGPT), reached through the
+Proxa extension and a small local connector. You pick a default and a backup. Gemini CLI is listed as coming soon.
 
 ## Requirements
 
 - Node.js 22 or newer, Git, Chrome 116 or newer.
-- For a real model: Claude Code (`claude auth login`), Codex CLI (`codex login`) or Gemini CLI installed and signed in.
+- For a real model: Claude Code (`claude auth login`) or Codex CLI (`codex login`) installed and signed in.
   Not needed for local test mode.
 
 ## Run it locally
@@ -54,13 +54,14 @@ Credentials, OAuth client ID, Web application, authorized JavaScript origins `ht
    date):
    - Windows: `powershell -ExecutionPolicy Bypass -File proxa-connector\install.ps1`
    - macOS or Linux: `sh proxa-connector/install.sh`
-3. Sign in to the tool you use, once, in a terminal: `claude auth login`, `codex login`, or `gemini`. Proxa never sees
+3. Sign in to the tool you use, once, in a terminal: `claude auth login` or `codex login`. Proxa never sees
    the sign-in.
-4. In the app, **Profile, Models**: Claude is connected to start with; **+ Connect a model** adds ChatGPT (Codex CLI) or
-   Gemini (Gemini CLI). Pick a **default** and, if you like, a **backup**: a call that fails on the default (not
+4. In the app, **Profile, Models**: Claude is connected to start with; **+ Connect a model** adds ChatGPT (Codex CLI);
+   Gemini is shown as coming soon and cannot be connected yet. Pick a **default** and, if you like, a **backup**: a call that fails on the default (not
    installed, not signed in, an error) goes once to the backup, and the Agent session says so. Each card says how
    that tool is locked down: Claude Code runs with every tool off; Codex runs with each acting feature turned off by
-   name in a read-only sandbox; Gemini CLI runs in default approval mode and has not been tested by Proxa yet.
+   name in a read-only sandbox. The connector refuses Gemini CLI for now: it keeps read-only tools on and can load
+   the user's own MCP servers and GEMINI.md, so it is not yet locked down as tightly as the other two.
 5. The side panel (the Proxa toolbar icon) shows the same account and the same models; it has nothing to sign in to.
    Upload your resume in **Profile, Master resume**, check it, Confirm.
 
@@ -124,7 +125,7 @@ nothing. **Download CSV** exports the list.
 | `proxa-web/` | The product: landing page, app (`app/index.html`, `js/app.js`), core logic (`js/core/`) |
 | `proxa-web/js/core/` | Pure modules shared with the tests: check (`trace.js`), gate (`gate.js`), policy (`policy.js`), loop (`agent.js`), matching (`criteria.js`), skill overlap (`match.js`, `skills.js`), tracker (`tracker.js`), job ranking (`feed.js`), agent sessions and Home (`session.js`), session chat (`copilot.js`), default and backup model (`models.js`), master (`master.js`), renderer (`render.js`), resume PDF (`pdf.js`), autofill handoff (`handoff.js`) |
 | `proxa-extension/` | Chrome extension: passes model requests from the app to the connector, shows the app's account and models, reads a job posting (`job.js`) and fills application forms (`fill.js`) on your click, in the side panel. Keeps byte-for-byte copies of the app's matching and model modules (`finder.js`, `core/`). No standing access to any site |
-| `proxa-connector/` | Native messaging host: runs your own Claude Code, Codex CLI or Gemini CLI, locked down, in a temporary folder |
+| `proxa-connector/` | Native messaging host: runs your own Claude Code or Codex CLI, locked down, in a temporary folder |
 | `docs/CONTRACT.md` | The contract, written before the core code |
 | `tests/`, `evidence/` | Tests and saved red/green runs, E2E screenshots |
 | `eval/`, `controlled-failure/` | Evaluation and the controlled failure |
@@ -134,16 +135,17 @@ nothing. **Download CSV** exports the list.
 ## Status, 2026-12-20
 
 What ran:
-- the tests, 146 of 146;
+- the tests, 147 of 147;
 - the fixture eval: 26 cases, 21 caught, 5 known gaps missed;
 - a Playwright E2E run of the whole pipeline in local test mode (`evidence/28-e2e-c12.txt`);
 - autofill on a fixture form, and the real extension's handoff in Chromium (`evidence/11-autofill-e2e.txt`);
 - autofill everywhere with the real extension on an invented form (`evidence/15-e2e-c7.txt`);
 - the job page panel with the real extension on an invented posting, through to a resume for approval (`evidence/18-e2e-c8.txt`);
 - the tracker, including a mark from the side panel after Fill (`evidence/21-e2e-c9.txt`);
-- any local model (C13): the real app, extension and connector in Chromium, with Claude Code and Codex CLI signed in
-  and Gemini CLI absent: Gemini as default fails, Codex answers as the backup and writes a resume that passes the
-  check, then Fill, Draft answers and "I submitted it" join the same Agent session (`evidence/31-e2e-c13.txt`);
+- any local model (C13): the real app, extension and connector in Chromium, with Codex CLI signed in and a stand-in
+  Claude Code that fails every call: Claude as default fails, Codex answers as the backup and writes a resume that
+  passes the check, then Fill, Draft answers and "I submitted it" join the same Agent session; Gemini is listed as
+  Coming soon and cannot be picked (`evidence/33-e2e-c13-gemini-soon.txt`);
 - one dev-split live call through the connector.
 
 Not run yet, each recorded in its own file once it runs:
@@ -152,7 +154,7 @@ Not run yet, each recorded in its own file once it runs:
 - the stranger run;
 - Google sign-in with a real client ID;
 - autofill and Read this job on a live job site, through Chrome's permission prompt;
-- Gemini CLI (not installed on the build machine).
+- Gemini CLI (refused by the connector until it can be locked down; not installed on the build machine).
 
 ## Changed since the October pitch
 

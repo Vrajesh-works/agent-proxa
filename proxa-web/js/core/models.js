@@ -3,15 +3,17 @@
 export const PROVIDERS = {
   claude: { name: 'Claude', by: 'Anthropic', cli: 'Claude Code', models: ['sonnet', 'opus', 'haiku'], login: 'claude auth login', install: 'https://claude.com/claude-code' },
   codex: { name: 'ChatGPT', by: 'OpenAI', cli: 'Codex CLI', models: ['default'], login: 'codex login', install: 'https://github.com/openai/codex' },
-  gemini: { name: 'Gemini', by: 'Google', cli: 'Gemini CLI', models: ['default'], login: 'gemini', install: 'https://github.com/google-gemini/gemini-cli' },
+  gemini: { name: 'Gemini', by: 'Google', cli: 'Gemini CLI', models: ['default'], login: 'gemini', install: 'https://github.com/google-gemini/gemini-cli', soon: true },
 };
 export const MODEL_NAMES = { sonnet: 'Sonnet', opus: 'Opus', haiku: 'Haiku', default: 'Default model' };
 const KEYS = Object.keys(PROVIDERS);
+// A tool marked soon is listed but cannot be connected: its lock-down is not yet verified (C13a).
+export const AVAILABLE = KEYS.filter(k => !PROVIDERS[k].soon);
 export const label = p => PROVIDERS[p]?.name || String(p || '');
 
 export function cleanPrefs(p) {
   if (!p || typeof p !== 'object') p = { connected: ['claude'] };
-  const connected = [...new Set((Array.isArray(p.connected) ? p.connected : []).filter(k => KEYS.includes(k)))];
+  const connected = [...new Set((Array.isArray(p.connected) ? p.connected : []).filter(k => AVAILABLE.includes(k)))];
   const def = connected.includes(p.default) ? p.default : connected[0] || '';
   const backup = connected.includes(p.backup) && p.backup !== def ? p.backup : '';
   const model = Object.fromEntries(KEYS.map(k => [k, PROVIDERS[k].models.includes(p.model?.[k]) ? p.model[k] : PROVIDERS[k].models[0]]));

@@ -248,8 +248,10 @@ same Agent session. Everything still runs on the user's computer, with the user'
     config or rules, and each feature that acts turned off by name: the shell, command execution, apps, browser and
     computer use, images, plugins, hooks and skills. Codex has no single switch for all tools, so a tool a later
     Codex version adds could be on until Proxa lists it; this limit is stated in Profile, Models.
-  - Gemini CLI: non-interactive, approval mode default (tools that need approval do not run), no extensions. Like
-    Codex, read-only tools stay available. Not tested on the build machine (not installed there); stated in Models.
+  - Gemini CLI: refused (amended 2026-12-20, before the first push). In default approval mode its read-only tools
+    stay on, and it can load the user's own MCP servers and GEMINI.md, which is looser than the other two. Until it
+    can be locked down and tested, `core/models.js` marks it `soon`: Models lists it as Coming soon, it cannot be
+    connected, prefs drop it, and the connector's `ask` and `login` refuse it with a clear message.
   `status` reports for each tool whether it is installed and signed in (Claude: `claude auth status`; Codex:
   `codex login status`; Gemini: its own credential file or a `GEMINI_API_KEY`). The connector never reads or stores a
   credential. The model names it accepts are fixed lists; anything else falls back to the tool's default.
