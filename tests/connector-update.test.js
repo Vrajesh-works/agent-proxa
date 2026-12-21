@@ -264,7 +264,7 @@ test('C17e the host keeps its manifest\'s allowed ids in step with its own list,
     assert.equal(host.syncManifest(dir), true, 'an older list is rewritten');
     const now = JSON.parse(readFileSync(join(dir, 'com.proxa.connector.json'), 'utf8'));
     assert.deepEqual(now.allowed_origins, host.EXTENSION_IDS.map(id => `chrome-extension://${id}/`));
-    assert.equal(now.path, plan.exe.replace(plan.dir, dir), 'and still runs the installed program');
+    assert.equal(now.path, old.path, 'and still runs the program it ran before');
     assert.equal(host.syncManifest(dir), false, 'the same list is left alone');
     assert.equal(host.syncManifest(join(local, 'nowhere')), false, 'no folder: nothing to do, and no error');
   } finally { rmSync(local, { recursive: true, force: true }); }
