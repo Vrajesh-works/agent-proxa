@@ -164,11 +164,15 @@ Also: [SIGNOFF.md](SIGNOFF.md) (what was and was not checked, the driver's seat,
 | `audit/` | Independent review findings |
 | `packet/` | The ten course documents |
 
-## Status, 2026-12-20
+## Status, 2026-12-21
 
 What ran:
 - the tests, 193 of 193;
-- the fixture eval: 26 cases, 21 caught, 5 known gaps missed;
+- the fixture eval: 26 cases, 22 caught, 4 known gaps missed (F11, F12, F13, F18; F17 caught since C14) (`evidence/37-eval-fixture-after-c14.txt`);
+- the held-out live eval: 11 postings through Claude Code, 11 of 11 first drafts passed C1 with no repair, weak evidence because the drafts mostly copied the master (`evidence/12-eval-live-heldout.txt`, `eval/README.md`);
+- the controlled failure, seeded and live (`controlled-failure/REVIEW.md`);
+- a demo dry run on the real job boards (`evidence/69-demo-dry-run.txt`);
+- an independent review of the finished system, 17 findings (`audit/review-2-system-2026-12-21.md`);
 - a Playwright E2E run of the whole pipeline in local test mode (`evidence/28-e2e-c12.txt`);
 - autofill on a fixture form, and the real extension's handoff in Chromium (`evidence/11-autofill-e2e.txt`);
 - autofill everywhere with the real extension on an invented form (`evidence/15-e2e-c7.txt`);
@@ -197,9 +201,7 @@ What ran:
 - one dev-split live call through the connector.
 
 Not run yet, each recorded in its own file once it runs:
-- the held-out live eval;
-- the controlled failure;
-- the stranger run;
+- a stranger run of this version (two people ran the earlier version: `STRANGER-RUN.md`);
 - Google sign-in with a real client ID;
 - autofill and Read this job on a live job site, through Chrome's permission prompt;
 - Gemini CLI (refused by the connector until it can be locked down; not installed on the build machine).

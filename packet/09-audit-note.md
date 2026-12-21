@@ -57,7 +57,32 @@ S1 note: since C6 the page ops are `ping`, `claude`, `handoff` and `unstage` (`b
 
 ## 4. Review 2 (finished system)
 
-> _(started after section 1 is written; findings and Vrajesh's judgment of each go here)_
+Report: `audit/review-2-system-2026-12-21.md`. Reviewer: a separate Claude subagent (Opus 5.5), started 2026-12-21 after
+Vrajesh's predictions in section 1 were written, given file paths and questions, not the builder's conclusions. It
+reproduced V1, V2 and V3 with scripts that load the real modules.
+
+| # | Severity | Finding | Vrajesh's verdict |
+|---|---|---|---|
+| V1 | high | After a master edit, an old ready resume stays approvable and can show a bullet under the wrong employer; nothing re-runs the check | _(Round 2)_ |
+| V2 | high | Autofill can answer work authorization the opposite way ("authorized without sponsorship" read as the sponsorship question; any "not" in an option read as no) | _(Round 2)_ |
+| V3 | medium | A drafted form answer may claim tools named only in the job title and still show "Passes the truthfulness check" | _(Round 2)_ |
+| V4 | medium | Fill writes invisible fields (race, disability, salary, sponsorship) that the "Will fill" preview does not show | _(Round 2)_ |
+| V5 | medium | The signing key is used in the same CI job that runs `npx --yes postject` and tag-pinned actions; whoever can push a tag gets a signed release | _(Round 2)_ |
+| V6 | medium | No start test or rollback after a self-update: one bad signed release could break every install | _(Round 2)_ |
+| V7 | low | The extension keeps its own approval copy up to 24 hours and does not re-check it | _(Round 2)_ |
+| V8 | low | The unpacked build's key is public and its id is allowed on every install | _(Round 2)_ |
+| V9 | low | Page ops are open to anything on localhost:8080 (unpacked build) and to every proxafor.me page, including the landing page without CSP | _(Round 2)_ |
+| V10 | low | A Codex call that times out keeps running (only cmd.exe is killed) | _(Round 2)_ |
+| V11 | low | The max_tokens cap is computed and dropped | _(Round 2)_ |
+| V12 | low | A malformed native message crashes the host | _(Round 2)_ |
+| V13 | low | If the tab navigates during Fill, the data can go into the new page | _(Round 2)_ |
+| V14 | low | A draft the check flagged can be kept after a one-character edit | _(Round 2)_ |
+| V15 | low | The "never submits" tests read the source text; no test runs fill() on a page | _(Round 2)_ |
+| V16 | low | README status was stale (21/5, held-out eval listed as not run); corrected 2026-12-21. "Never sends" is broader than the code | _(Round 2)_ |
+| V17 | low | The install scripts print an undefined variable; install.sh breaks on a path with a quote | _(Round 2)_ |
+
+Vrajesh's prediction (section 1) named job discovery as the weakest part; the reviewer, asked about safety and
+honesty rather than coverage, found the weakest spots in autofill (V2, V4) and in approvals going stale (V1, V7).
 
 ## 5. Failed cases
 
