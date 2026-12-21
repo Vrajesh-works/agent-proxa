@@ -170,3 +170,17 @@ the user says so.
   formula), and a Tracker card on each approved job's page. Delete all data removes tracking with the jobs.
 - **C9e. Unchanged:** `PAGE_OPS` grows to `ping, claude, handoff, unstage, sync, forget, inbox, applied`, and the bridge's
   list must match (test). Marking a stage sends nothing anywhere, and `apply`, `submit`, `send` and `email` stay on the never-list.
+
+## C10. Agent feed (draft 2026-12-20, before the code)
+
+Vrajesh asked on 2026-12-20 for the feed of a full job assistant (modelled on Jobright's recommendations): matching
+jobs ranked by fit, each one click from a tailored resume. The copilot chat is left for later.
+
+- **C10a. Ranking (`core/feed.js`, pure `rankFeed(jobs, master, criteria)`, no model):** each job the board search kept
+  (the C5 screens, as the loop's search) is scored with `fit` (C8b). Jobs with a screen reason are dropped. The rest are
+  ordered by skill overlap (no score last), then by matched skills, then newest first, at most 100.
+- **C10b. The Feed page:** **Find matches** runs the same public board search as the loop with the user's criteria and
+  shows each job with its overlap, matched and missing skills and flags. It spends no model call and saves the last
+  results in this browser. A job already saved shows **Open**; otherwise **Tailor** saves it and tailors it through
+  `tailorOne` (C8d), then opens it for the C2 gate.
+- **C10c. Unchanged:** no new page op, no new loop tool; the feed only reads public job boards, as the loop does.

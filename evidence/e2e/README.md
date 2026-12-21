@@ -91,3 +91,18 @@ Defects found while taking these, and fixed before the commit that added them:
 - With seven items, the phone tab bar wrapped "Find and tailor"; the tab bar now shows Tailor and Master.
 
 Seen and not fixed (recorded for the evaluation): "Remote - Estonia" passed the US-only screen, the same gap as "Belgrade, Serbia" in the eval snapshot.
+
+Agent feed (C10), run by Claude on 2026-12-20 with `feed-e2e.mjs` (log: `../24-e2e-c10.txt`). The demo account; the Lever and Ashby
+answers for two fictional companies (Acme Labs, Globex) are invented in the script and served by Chromium's request routing, so no
+real board is read. One senior title and one clearance posting are in the answers and must not appear.
+
+| File | What it shows |
+|---|---|
+| e2e-45-feed.png, e2e-47-feed-dark.png | C10: the feed ranked 100%, 80%, 40% with matched and dashed missing skills (light; dark after the top job was tailored, so it shows Open) |
+| e2e-46-feed-tailored.png | C10b: Tailor from the feed opens the job ready for review; approval stays with the user |
+| e2e-48-feed-mobile.png | C10: the feed on a phone, and the tab bar with seven items; Profile and Settings moved to the top bar |
+
+Defects found while taking these, and fixed before the commit that added them:
+- With nine items the phone tab bar overlapped its labels; Profile and Settings are now icons in the phone top bar.
+- On a phone the feed row squeezed the title into a narrow column; the row now wraps under the score.
+- The legend called the matched skills green; they are blue, and the legend now says filled.

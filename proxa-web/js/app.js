@@ -12,6 +12,7 @@ import { DEMO_MASTER, DEMO_RESUME_TEXT } from './demo.js';
 import { DEFAULTS as FIND, searchBoards, greenhouseDetail } from './finder.js';
 import { runLoop, tailorOne, budgetOf, parseTailored } from './core/agent.js';
 import { fit } from './core/match.js';
+import { rankFeed } from './core/feed.js';
 import { STAGES, stageOf, moveTo, setNotes, board, summary, toCsv, applyMarks, localDay } from './core/tracker.js';
 import { guard } from './core/policy.js';
 import { normalizeMaster, masterPrompt } from './core/master.js';
@@ -156,8 +157,8 @@ async function jobPage(id) {
   let tab = html ? 'resume' : 'jd';
 
   const decisionCard = () => {
-    if (job.status === 'skipped' && job.source === 'page') return `<div class="card pad"><h3 style="font-size:14px">Not tailored yet</h3>
-      <p class="t2" style="margin-top:6px;font-size:13px">${/^not tailored/.test(job.reason) ? `${esc(job.reason.replace(/^not tailored: /, 'Last try failed: '))}.` : `Your criteria would skip it: ${esc(job.reason)}.`} You sent it from the extension, so you can still have Proxa write a resume for it.</p>
+    if (job.status === 'skipped' && (job.source === 'page' || job.source === 'feed')) return `<div class="card pad"><h3 style="font-size:14px">Not tailored yet</h3>
+      <p class="t2" style="margin-top:6px;font-size:13px">${/^not tailored/.test(job.reason) ? `${esc(job.reason.replace(/^not tailored: /, 'Last try failed: '))}.` : `Your criteria would skip it: ${esc(job.reason)}.`} ${job.source === 'feed' ? 'You chose it in the feed' : 'You sent it from the extension'}, so you can still have Proxa write a resume for it.</p>
       <button class="btn pri" id="d-tailor" style="margin-top:14px" ${master ? '' : 'disabled'}>${icon('run')}Tailor this job</button></div>`;
     if (job.status === 'skipped') return `<div class="card pad"><h3 style="font-size:14px">Skipped by the loop</h3><p class="t2" style="margin-top:6px;font-size:13px">Reason: ${esc(job.reason)}. No resume was written and no Claude call was spent.</p></div>`;
     const d = job.decision, valid = gate?.valid;
@@ -263,6 +264,50 @@ async function jobPage(id) {
       if (rec.formUrl) window.open(rec.formUrl, '_blank', 'noopener');
       toast(rec.formUrl ? 'Sent to the Proxa extension. On the form, open the side panel and click Fill.' : 'Sent to the Proxa extension. Open the application form, then click Fill in the side panel.');
     } catch (e) { e.reason ? invalid(e.reason) : toast(e.message, 'err'); }
+  });
+}
+
+/* ---------------- agent feed (C10) ---------------- */
+// Matching jobs from the public boards, ranked by skill overlap with the master. No model call until you click Tailor.
+let feedRun = null;   // { running, msg }
+async function feed() {
+  const master = await getMaster(), criteria = await getCriteria(), saved = await db.kvGet('feed', null);
+  const have = new Set((await db.jobsAll()).map(j => j.id));
+  const items = master && saved ? rankFeed(saved.jobs, master, criteria) : [];
+  const chips = (xs, cls) => xs.map(x => `<span class="chip plain ${cls}">${esc(x)}</span>`).join('');
+  const row = ({ job: j, fit: f }) => `<article class="fd-row">
+      <div class="fd-score${f.score === null ? ' none' : ''}" title="Skill overlap with your master resume"><b>${f.score === null ? '-' : `${f.score}%`}</b><span>overlap</span></div>
+      <div class="grow fd-main"><a class="fd-title" href="${esc(safeUrl(j.url))}" target="_blank" rel="noopener noreferrer">${esc(j.title)}</a>
+        <span class="s">${esc(j.company)}${j.location ? ` · ${esc(j.location.split(/[;]/)[0])}` : ''}${j.posted ? ` · posted ${esc(ago(j.posted))}` : ''}</span>
+        <div class="fd-chips">${chips(f.matched, 'c-approved')}${chips(f.missing, 'fd-gap')}${chips(f.flags, '')}</div></div>
+      ${have.has(j.id) ? `<a class="btn sm" href="#/job/${encodeURIComponent(j.id)}">Open</a>` : `<button class="btn sm pri" data-tailor="${esc(j.id)}" ${master ? '' : 'disabled'}>${icon('run')}Tailor</button>`}</article>`;
+  view.innerHTML = `<div class="fade"><div class="head"><div><h1>Feed</h1><p class="lead">Jobs from public company boards that pass your criteria, ranked by how many of the skills they name are in your master resume. Finding them costs no Claude call; Tailor writes a resume you then approve.</p></div>
+    <button class="btn pri" id="fd-go" ${master && !feedRun?.running ? '' : 'disabled'}>${feedRun?.running ? '<span class="spin"></span>Searching' : `${icon('search')}Find matches`}</button></div>
+  ${master ? '' : `<div class="banner warn">${icon('alert')}<div class="grow">Confirm your master resume first. The feed ranks jobs against it.</div><a class="btn sm" href="#/master">Master resume</a></div>`}
+  <p class="hint" id="fd-status" style="margin:-4px 0 14px">${feedRun?.running ? esc(feedRun.msg) : saved ? `Last search ${esc(ago(saved.at))}: ${esc(saved.boards)} boards read, ${esc(saved.jobs.length)} jobs passed your screens, ${items.length} shown. Criteria are on <a href="#/run">Find and tailor</a>.` : ''}</p>
+  <div class="card">${items.length ? `<div class="fd-list">${items.map(row).join('')}</div><p class="hint" style="padding:0 20px 16px">Filled skills are in your master. Dashed ones the posting names and your master does not show: gaps for you to judge, never added to a resume.</p>`
+    : empty('target', saved ? 'No matches this time' : 'No search yet', saved ? 'Loosen your criteria on Find and tailor, then search again.' : 'Click Find matches. Proxa reads the public boards on your criteria and ranks what it finds.')}</div></div>`;
+  $('#fd-go').onclick = async () => {
+    if (feedRun?.running) return;
+    feedRun = { running: true, msg: 'Starting' };
+    const status = m => { feedRun.msg = m; const el = $('#fd-status'); if (el && location.hash.startsWith('#/feed')) el.textContent = m; };
+    if (location.hash.startsWith('#/feed')) feed();
+    try {
+      const res = await searchBoards({ ...criteria, sources: { boards: true, simplify: false } }, status);
+      await db.kvSet('feed', { at: Date.now(), boards: res.stats.boards, jobs: res.jobs.map(j => ({ id: j.id, title: j.title, company: j.company, location: j.location || '', url: safeUrl(j.url), posted: j.posted || 0, description: String(j.description || '').slice(0, 30000) })) });
+    } catch (e) { toast(e.message, 'err'); }
+    feedRun = null;
+    if (location.hash.startsWith('#/feed')) feed(); else toast('Feed search finished');
+  };
+  $$('[data-tailor]').forEach(b => b.onclick = async () => {
+    const it = items.find(x => x.job.id === b.dataset.tailor); if (!it) return;
+    b.disabled = true; b.innerHTML = '<span class="spin"></span>Tailoring';
+    const j = it.job;
+    await db.jobPut({ ...j, source: 'feed', status: 'skipped', reason: 'not tailored yet', tailored: null, raw: '', problems: [], matched: it.fit.matched, repaired: null, added: Date.now() });
+    try { const st = await tailorPageJob(j.id); toast(st === 'ready' ? 'Ready for your review' : 'The resume still fails the truthfulness check'); }
+    catch (e) { const rec = await db.jobGet(j.id); await db.jobPut({ ...rec, reason: `not tailored: ${e.message}` }); toast(e.message, 'err'); }
+    counts();
+    location.hash = `#/job/${encodeURIComponent(j.id)}`;
   });
 }
 
@@ -712,6 +757,7 @@ function openMenu() {
   setTimeout(() => document.addEventListener('mousedown', function h(e) { if (!m.contains(e.target) && !e.target.closest('#me')) { m.remove(); document.removeEventListener('mousedown', h); } }), 0);
 }
 hydrateIcons(document.querySelector('.side'));
+hydrateIcons(document.querySelector('.mtop'));
 $('#me').onclick = openMenu;
 function renderTop() {
   const u = auth.current(), el = $('#demobar'), msgs = [];
@@ -738,7 +784,7 @@ async function route() {
   $$('.nav[data-n]').forEach(a => a.classList.toggle('on', a.dataset.n === (page === 'job' ? 'jobs' : page || 'home')));
   window.scrollTo(0, 0);
   if (page === 'job') return jobPage(decodeURIComponent(arg || ''));
-  ({ home, jobs, run: runPage, master, profile, settings, inbox, tracker }[page] || home)();
+  ({ home, feed, jobs, run: runPage, master, profile, settings, inbox, tracker }[page] || home)();
 }
 window.addEventListener('hashchange', route);
 // Test hook: #/...?demo=1 signs in as the demo user.

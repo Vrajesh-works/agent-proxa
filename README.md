@@ -91,6 +91,14 @@ master and criteria, kept on this device only and dropped when you sign out or d
    single repair as Find and tailor, and opens it for your approval. A job your criteria would skip is saved as skipped;
    click **Tailor this job** on its page if you want it anyway.
 
+## Find matches in the feed
+
+The **Feed** page reads the public company boards on your criteria and ranks the jobs that pass your screens by how
+many of the skills each posting names are in your master resume. Finding them makes no Claude call. Each row shows the
+overlap, the skills you have and, dashed, the ones the posting names that your master does not show: gaps for you to
+judge, never added to a resume. **Tailor** writes a resume for one job and opens it for your decision; a job you
+already have shows **Open**. The last search is kept until you run another.
+
 ## Track your applications
 
 The **Tracker** page shows every job whose resume you approved, in columns: Approved, Applied, Interviewing, Offer and
@@ -113,7 +121,7 @@ An applied job with no news for 14 days is marked Follow up; that is a note for 
 | Path | What |
 |---|---|
 | `proxa-web/` | The product: landing page, app (`app/index.html`, `js/app.js`), core logic (`js/core/`) |
-| `proxa-web/js/core/` | Pure modules shared with the tests: check (`trace.js`), gate (`gate.js`), policy (`policy.js`), loop (`agent.js`), matching (`criteria.js`), skill overlap (`match.js`, `skills.js`), tracker (`tracker.js`), master (`master.js`), renderer (`render.js`), resume PDF (`pdf.js`), autofill handoff (`handoff.js`) |
+| `proxa-web/js/core/` | Pure modules shared with the tests: check (`trace.js`), gate (`gate.js`), policy (`policy.js`), loop (`agent.js`), matching (`criteria.js`), skill overlap (`match.js`, `skills.js`), tracker (`tracker.js`), feed ranking (`feed.js`), master (`master.js`), renderer (`render.js`), resume PDF (`pdf.js`), autofill handoff (`handoff.js`) |
 | `proxa-extension/` | Chrome extension: passes Claude requests from the app to the connector, reads a job posting (`job.js`) and fills application forms (`fill.js`) on your click, in the side panel. Keeps byte-for-byte copies of the app's matching modules (`finder.js`, `core/`). No standing access to any site but the Claude API |
 | `proxa-connector/` | Native messaging host: runs your own `claude -p` with tools off |
 | `docs/CONTRACT.md` | The contract, written before the core code |
@@ -125,7 +133,7 @@ An applied job with no news for 14 days is marked Follow up; that is a note for 
 ## Status, 2026-12-20
 
 What ran:
-- the tests, 128 of 128;
+- the tests, 130 of 130;
 - the fixture eval: 26 cases, 21 caught, 5 known gaps missed;
 - a Playwright E2E run of the demo path (`evidence/e2e/`);
 - autofill on a fixture form, and the real extension's handoff in Chromium (`evidence/11-autofill-e2e.txt`);
