@@ -80,7 +80,7 @@ test('C13a Gemini is coming soon: it cannot be connected and the connector refus
   assert.deepEqual(plain(cleanPrefs({ connected: ['gemini', 'codex'], default: 'gemini', backup: 'codex' })).connected, ['codex']);
   assert.equal(cleanPrefs({ connected: ['gemini', 'codex'], default: 'gemini' }).default, 'codex');
   await assert.rejects(host.ops.ask({ provider: 'gemini', system: 's', user: 'u' }), /Gemini CLI is not supported by Proxa yet/);
-  await assert.rejects(host.ops.login({ provider: 'gemini' }), /Gemini CLI is not supported by Proxa yet/);
+  await assert.rejects(host.ops.signin({ provider: 'gemini' }), /Gemini CLI is not supported by Proxa yet/, 'C16a');
 });
 
 // ---- C13b default and backup ----
@@ -134,7 +134,7 @@ test('C13c the ask op is rebuilt from known fields, capped, and refuses an unkno
   assert.equal(cleanAsk({ provider: 'claude' }).max_tokens, 4000);
   assert.throws(() => cleanAsk({ provider: 'api-key' }), /provider/);
   assert.throws(() => cleanAsk({}), /provider/);
-  assert.deepEqual([...PAGE_OPS].sort(), ['ask', 'events', 'forget', 'handoff', 'inbox', 'ping', 'sync', 'unstage']);
+  assert.deepEqual([...PAGE_OPS].sort(), ['ask', 'events', 'forget', 'handoff', 'inbox', 'ping', 'signin', 'sync', 'unstage']);
   const bridgeOps = readFileSync(new URL('../proxa-extension/bridge.js', import.meta.url), 'utf8').match(/OPS = new Set\(\[([^\]]*)\]/)[1];
   assert.deepEqual(bridgeOps.match(/'(\w+)'/g).map(s => s.slice(1, -1)).sort(), [...PAGE_OPS].sort());
 });

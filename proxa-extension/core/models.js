@@ -38,3 +38,17 @@ export async function askWith(prefs, call) {
   }
   throw new Error(errors.map(e => `${label(e.provider)}: ${e.message}`).join(' '));
 }
+
+// C16b: a sign-in link from a model tool is shown only if it is https on that tool's own sign-in site, and a code the
+// user pastes from Claude's page is passed on only if it looks like one. The connector applies the same rule.
+export const SIGNIN_HOSTS = { claude: ['claude.ai', 'claude.com', 'anthropic.com'], codex: ['auth.openai.com', 'chatgpt.com', 'openai.com'] };
+export function signinLink(provider, url) {
+  try {
+    const u = new URL(url);
+    return u.protocol === 'https:' && !u.username && !u.password && (SIGNIN_HOSTS[provider] || []).some(h => u.hostname === h || u.hostname.endsWith(`.${h}`)) ? u.href : '';
+  } catch { return ''; }
+}
+export function cleanSigninCode(code) {
+  const c = String(code ?? '').trim();
+  return c.length <= 2000 && /^[\w\-#.~%+=/]+$/.test(c) ? c : '';
+}

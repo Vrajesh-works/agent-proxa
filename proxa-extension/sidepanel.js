@@ -23,17 +23,14 @@ async function render() {
   else tools = `<ul class="mdl">${m.connected.map(p => {
     const t = s.tools[p] || {}, P = PROVIDERS[p];
     const st = !t.installed ? `<span class="bad">Not installed on this computer.</span> <a href="${P.install}" target="_blank" rel="noopener">Get ${esc(P.cli)}</a><br><button class="sec" data-re>Check again</button>`
-      : !t.loggedIn ? `<span class="warn">Not signed in.</span><br><button data-login="${p}">Sign in to ${esc(P.cli)}</button><button class="sec" data-re>Check again</button>`
+      : !t.loggedIn ? `<span class="warn">Not signed in.</span><br><button data-login="${p}">Sign in with ${esc(P.name)}</button><button class="sec" data-re>Check again</button>`
       : `<span class="ok">Ready</span>${t.plan ? `<span class="mut">, ${esc(t.plan)} plan</span>` : ''}`;
     return `<li><span class="nm">${esc(P.name)}</span><span class="via">${esc(P.cli)}</span>${ROLE(m, p)}<span class="st">${st}</span></li>`;
   }).join('') || '<li class="mut">No model connected. Connect one in Proxa.</li>'}</ul>`;
   $('ac').innerHTML = who + tools + (a?.name ? '<p class="mut">Change models in Proxa, Profile, Models. Signing out of Proxa clears this.</p>' : '');
   document.querySelectorAll('[data-re]').forEach(b => b.onclick = render);
-  document.querySelectorAll('[data-login]').forEach(b => b.onclick = async () => {
-    await send('login', { provider: b.dataset.login });
-    b.closest('.st').innerHTML = 'Finish signing in in the window that opened, then <button class="sec" data-re>Check again</button>';
-    document.querySelectorAll('[data-re]').forEach(x => x.onclick = render);
-  });
+  // C16c: signing in happens on Profile, Models in the app, which shows the tool's own link and code.
+  document.querySelectorAll('[data-login]').forEach(b => b.onclick = () => chrome.tabs.create({ url: `${synced?.app || 'https://proxafor.me'}/app/#/profile/models` }));
 }
 render().catch(e => ($('ac').innerHTML = `<p class="bad">${esc(e.message)}</p>`));
 // The models the app chose, default first, backup on failure (C13b).

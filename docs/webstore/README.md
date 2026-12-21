@@ -65,7 +65,7 @@ Proxa helps the user apply to jobs with a resume written from their own master r
 |---|---|
 | storage | Keeps, on this computer only, the resume the user approved for autofill (for at most 24 hours), their form answers, search settings and model choice, so the side panel can fill a form and score a job page. |
 | sidePanel | The Proxa side panel is the whole user interface: it shows the job on the current page, the approved resume, and the Fill and Draft answers buttons. |
-| nativeMessaging | Talks to the Proxa Connector, a program the user installs on their own computer, which runs the user's own model tool (Claude Code or Codex CLI) for the Proxa web app. Proxa has no server. |
+| nativeMessaging | Talks to the Proxa Connector, a program the user installs on their own computer, which runs the user's own model tool (Claude Code or Codex CLI) for the Proxa web app, and starts that tool's own sign-in when the user clicks Sign in (the user signs in on Anthropic's or OpenAI's page; Proxa never sees the password). Proxa has no server. |
 | scripting | Fills the application form on the current tab, or reads the job posting there, only when the user clicks Fill, Draft answers or Read this job. |
 | Host permission (optional https://*/*) | Asked for one site at a time, only when the user clicks Fill or Read this job on that site, because job application forms live on many different company sites. The extension has no access to any site until the user grants it. |
 | Content script on proxafor.me | Lets the Proxa web app at proxafor.me pass the approved resume to the extension and reach the user's local model through it. It runs on no other site. |

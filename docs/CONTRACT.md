@@ -327,3 +327,32 @@ the connector stays a separate program, installed with one download.
   install trusts only proxafor.me (the background trusts only the app sites its manifest lists); nothing else changes. `docs/webstore/` holds the listing text,
   the reason for each permission, the data use answers and the screenshots, all matching the privacy policy. Uploading
   and paying the developer fee are the owner's steps.
+
+## C16. Sign in to a model from Proxa (draft 2026-12-20, before the code)
+
+Vrajesh asked on 2026-12-20 that every model connect the way other assistants do it ("Connect with ..." and a code),
+not with a command typed in a terminal. Proxa still never sees a password, token or credential: it starts the tool's
+own official sign-in and shows the link and code that tool prints. The tool keeps its credential where it always does.
+
+- **C16a. The connector runs the official sign-in (`proxa-connector/host.js`, connector 0.7.0):** op `signin`
+  starts `codex login --device-auth` or `claude auth login`, fixed arguments, no user text, and answers once the tool
+  shows how to finish: for Codex the link and the one-time code; for Claude the sign-in link. Claude's own browser
+  launch is caught by a relay script in a private temporary folder (`BROWSER`), so Proxa shows the full link that
+  finishes by itself on this computer, and no second tab opens; if the relay never runs, the link Claude prints is
+  used. A link is passed on only if it is https on the tool's own sign-in site (Claude: claude.ai, claude.com,
+  anthropic.com; Codex: auth.openai.com, chatgpt.com, openai.com). When the tool exits the connector sends one event:
+  signed in (exit 0) or failed, with the tool's last words. Op `signinCode` passes a code the user pasted from
+  Claude's page to the tool's standard input (Claude only; letters, digits and `-_#.~%+=/` only, at most 2000).
+  Op `signinCancel` stops it, and so does closing the connection. At most one sign-in per tool; each stops after 15
+  minutes. Gemini is refused, as in C13a. The old `login` op, which opened a terminal window, is removed.
+- **C16b. The extension holds one sign-in (`proxa-extension/background.js`):** page op `signin` with action `start`,
+  `state`, `code` or `cancel`, from the Proxa app only. It keeps one sign-in at a time on a native messaging port
+  (starting another stops the first), checks the link again with the same rule, and forgets its cached model status
+  when the sign-in ends so the app sees the new status at once. A connector without `signin` is reported as out of
+  date, with the download link.
+- **C16c. Where the user sees it:** Profile, Models: a model that is installed and not signed in has **Sign in with
+  ChatGPT** or **Sign in with Claude** on its card. ChatGPT: the card shows Open sign-in page (OpenAI's page, in a new
+  tab) and the code to type there, with Copy. Claude: Open sign-in page, and a field for the code if the page shows
+  one. Both wait, can be cancelled, say why a sign-in failed, and turn into Ready without a reload. Connecting a model
+  that is installed and not signed in starts its sign-in. The terminal command stays as a fallback line. The side
+  panel's Sign in opens Profile, Models in the app.

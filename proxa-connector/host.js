@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 // Proxa Connector: Chrome native messaging host that runs the user's own, unmodified model command line tools:
 // Claude Code or Codex CLI (ChatGPT) (C13a; Gemini CLI is refused for now, see SOON). Proxa never sees or stores a
-// credential; each tool signs in through its own flow (`claude auth login`, `codex login`).
+// credential; each tool signs in through its own flow, which Proxa starts and shows (C16a).
 const { spawn, execFileSync } = require('child_process');
+const { EventEmitter } = require('events');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const VERSION = '0.6.1';
+const VERSION = '0.7.0';
 // Each call gets its own private folder (mkdtemp, owner-only) as its working folder, removed afterwards.
 const LOG = path.join(os.homedir(), '.proxa-connector.log');
 const log = m => { try { fs.appendFileSync(LOG, `${new Date().toISOString()} ${m}\n`); } catch {} };
@@ -88,9 +89,8 @@ function argsFor(provider, { model, sysFile, dir, outFile }) {
 const promptFor = (provider, system, user) => (provider === 'claude' ? String(user)
   : `INSTRUCTIONS\n${system}\n\nREQUEST\n${user}`);
 
-const LOGIN = { claude: ['auth', 'login'], codex: ['login'], gemini: [] };
 const notSignedIn = (provider, msg) => /log ?in|auth|credential|unauthori[sz]ed|api key/i.test(msg)
-  ? new Error(`${NAMES[provider]} is not signed in. Run "${[provider, ...LOGIN[provider]].join(' ')}" once in a terminal.`) : null;
+  ? new Error(`${NAMES[provider]} is not signed in. Sign in from Proxa: Profile, Models.`) : null;
 const tail = s => String(s || '').trim().split(/\r?\n/).slice(-6).join(' ').slice(-400);
 
 async function statusOf(provider) {
@@ -110,6 +110,115 @@ async function statusOf(provider) {
   return { installed: true, loggedIn: fs.existsSync(path.join(os.homedir(), '.gemini', 'oauth_creds.json')) || !!process.env.GEMINI_API_KEY, plan: '' };
 }
 
+// ---- C16a: the tool's own sign-in, started from Proxa ----
+// Fixed arguments, no user text. Proxa passes on only the link and the code the tool prints; the tool keeps its
+// credential where it always does.
+const SIGNIN = { claude: ['auth', 'login'], codex: ['login', '--device-auth'] };
+const SIGNIN_HOSTS = { claude: ['claude.ai', 'claude.com', 'anthropic.com'], codex: ['auth.openai.com', 'chatgpt.com', 'openai.com'] };
+const SIGNIN_MS = 15 * 60e3, PROMPT_MS = 30e3, RELAY_WAIT_MS = 1500;
+const ANSI = /\x1b\[[0-9;?]*[ -/]*[@-~]/g;
+const signinEvents = new EventEmitter();
+const sessions = {};
+function signinArgs(provider) { usable(provider); return SIGNIN[provider]; }
+// The same rule as signinLink and cleanSigninCode in proxa-web/js/core/models.js (tests/signin.test.js runs both).
+function safeLink(provider, url) {
+  try {
+    const u = new URL(url);
+    return u.protocol === 'https:' && !u.username && !u.password && (SIGNIN_HOSTS[provider] || []).some(h => u.hostname === h || u.hostname.endsWith(`.${h}`)) ? u.href : '';
+  } catch { return ''; }
+}
+function cleanCode(code) {
+  const c = String(code ?? '').trim();
+  return c.length <= 2000 && /^[\w\-#.~%+=/]+$/.test(c) ? c : '';
+}
+function readPrompt(provider, text) {
+  const t = String(text || '').replace(ANSI, '');
+  const url = (t.match(/https:\/\/[^\s"'<>]+/g) || []).map(u => safeLink(provider, u)).find(Boolean);
+  if (!url) return null;
+  if (provider !== 'codex') return { url };
+  const code = (t.match(/\b[A-Z0-9]{4,8}-[A-Z0-9]{4,8}\b/) || [])[0];
+  return code ? { url, code } : null;
+}
+// Why a sign-in failed, in the tool's own last words: no links, no prompts, no instructions it printed before.
+function lastWords(text) {
+  const parts = String(text || '').replace(ANSI, '').split(/\r?\n|> /).map(s => s.trim()).filter(s => s && !/https?:\/\//.test(s) && !/^(Opening browser|If the browser|Paste code)/i.test(s));
+  return parts.slice(-2).join(' ').slice(-400);
+}
+// Claude opens its sign-in page through BROWSER: a relay in the session's private folder writes the link down instead,
+// so Proxa shows the full link (it finishes by itself on this computer) and no second tab opens.
+function relayScript(dir) {
+  const file = path.join(dir, WIN ? 'open.cmd' : 'open.sh');
+  fs.writeFileSync(file, WIN ? '@echo off\r\n>"%~dp0url.txt" echo(%*\r\n' : '#!/bin/sh\nprintf \'%s\\n\' "$*" > "$(dirname "$0")/url.txt"\n', { mode: 0o700 });
+  return file;
+}
+// Only a whole authorize link is taken: a tool that passed it unquoted would hand over a link cut at its first "&".
+function relayed(provider, dir) {
+  try {
+    const url = safeLink(provider, fs.readFileSync(path.join(dir, 'url.txt'), 'utf8').trim().replace(/^"|"$/g, ''));
+    const q = url && new URL(url).searchParams;
+    return q && q.get('redirect_uri') && q.get('state') ? url : '';
+  } catch { return ''; }
+}
+// A .cmd tool runs under cmd.exe, and npm's Codex starts its own program: the whole tree is stopped.
+function killTree(p) {
+  if (!p || p.exitCode !== null) return;
+  if (WIN) { try { execFileSync('taskkill', ['/pid', String(p.pid), '/T', '/F'], { stdio: 'ignore' }); } catch { /* already gone */ } }
+  else p.kill();
+}
+function stopSignin(provider) {
+  const s = sessions[provider];
+  if (!s) return;
+  s.cancelled = true;
+  delete sessions[provider];
+  killTree(s.p);
+}
+function startSignin(provider) {
+  const args = signinArgs(provider);
+  const bin = findBin(provider);
+  if (!bin) throw new Error(`${NAMES[provider]} is not installed on this computer.`);
+  stopSignin(provider);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'proxa-signin-'));
+  fs.chmodSync(dir, 0o700);
+  const env = { ...process.env, NO_COLOR: '1' };
+  if (provider === 'claude') env.BROWSER = relayScript(dir);
+  const p = WIN && /\.cmd$/i.test(bin)
+    ? spawn([bin, ...args].map(quoteWin).join(' '), { cwd: dir, windowsHide: true, shell: true, env })
+    : spawn(bin, args, { cwd: dir, windowsHide: true, env });
+  const s = { p, out: '', cancelled: false, prompted: false, timedOut: false };
+  sessions[provider] = s;
+  return new Promise((resolve, reject) => {
+    let relayWait = null;
+    const prompt = r => { if (s.prompted) return; s.prompted = true; clearTimeout(quiet); clearTimeout(relayWait); resolve({ provider, ...r }); };
+    const check = () => {
+      if (s.prompted) return;
+      const r = readPrompt(provider, s.out);
+      if (provider !== 'claude') { if (r) prompt(r); return; }
+      const full = relayed(provider, dir);
+      if (full) prompt({ url: full });
+      else if (r && !relayWait) relayWait = setTimeout(() => prompt({ url: relayed(provider, dir) || r.url }), RELAY_WAIT_MS);
+    };
+    const quiet = setTimeout(() => { if (!s.prompted) { s.quiet = true; killTree(p); } }, PROMPT_MS).unref();
+    const limit = setTimeout(() => { s.timedOut = true; killTree(p); }, SIGNIN_MS).unref();
+    const read = d => { s.out = (s.out + d).slice(-20000); check(); };
+    p.stdout.on('data', read);
+    p.stderr.on('data', read);
+    p.on('error', e => { if (!s.prompted) { s.prompted = true; reject(e); } });
+    p.on('close', code => {
+      clearTimeout(quiet); clearTimeout(limit); clearTimeout(relayWait);
+      if (sessions[provider] === s) delete sessions[provider];
+      try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* removed with the temp folder later */ }
+      const words = lastWords(s.out);
+      if (!s.prompted) {
+        s.prompted = true;
+        return reject(new Error(s.cancelled ? 'Cancelled' : s.quiet ? `${NAMES[provider]} did not show a sign-in link. ${words}`.trim() : words || `${NAMES[provider]} stopped before showing a sign-in link`));
+      }
+      signinEvents.emit('signin', s.cancelled ? { provider, ok: false, error: 'Cancelled', cancelled: true }
+        : code === 0 ? { provider, ok: true, error: '' }
+        : { provider, ok: false, error: s.timedOut ? 'The sign-in timed out after 15 minutes. Start it again.' : words || `${NAMES[provider]} sign-in failed` });
+    });
+  });
+}
+
 const ops = {
   async status() {
     const out = { connector: VERSION };
@@ -118,16 +227,20 @@ const ops = {
     }));
     return out;
   },
-  async login({ provider = 'claude' } = {}) {
-    usable(provider);
-    const bin = findBin(provider);
-    if (!bin) throw new Error(`${NAMES[provider]} is not installed`);
-    // Opens the tool's own sign-in in a visible terminal. Proxa never touches the credentials.
-    const args = LOGIN[provider];
-    if (WIN) spawn('cmd.exe', ['/c', 'start', `"${NAMES[provider]} sign-in"`, 'cmd', '/k', bin, ...args], { detached: true, stdio: 'ignore' }).unref();
-    else if (process.platform === 'darwin') spawn('osascript', ['-e', `tell application "Terminal" to do script "${[bin, ...args].join(' ')}"`], { detached: true, stdio: 'ignore' }).unref();
-    else spawn('x-terminal-emulator', ['-e', bin, ...args], { detached: true, stdio: 'ignore' }).unref();
-    return { started: true };
+  async signin({ provider } = {}) { return startSignin(provider); },
+  async signinCode({ provider, code } = {}) {
+    if (provider !== 'claude') throw new Error('Only Claude asks for a pasted code.');
+    const c = cleanCode(code);
+    if (!c) throw new Error('That does not look like a sign-in code.');
+    const s = sessions.claude;
+    if (!s) throw new Error('No Claude sign-in is running. Start it again.');
+    s.p.stdin.write(`${c}\n`);
+    return { sent: true };
+  },
+  async signinCancel({ provider } = {}) {
+    if (!SIGNIN[provider]) throw new Error(`Unknown provider: ${provider}`);
+    stopSignin(provider);
+    return { cancelled: true };
   },
   async ask({ provider = 'claude', system = '', user = '', model = '' }) {
     usable(provider);
@@ -198,10 +311,10 @@ async function install() {
   for (const t of ['claude', 'codex']) {
     const s = st[t] || {};
     if (s.installed && s.loggedIn) ready++;
-    say(`  ${NAMES[t]}: ${!s.installed ? 'not found on this computer' : s.loggedIn ? 'found and signed in' : `found, not signed in (run "${[t, ...LOGIN[t]].join(' ')}" once)`}`);
+    say(`  ${NAMES[t]}: ${!s.installed ? 'not found on this computer' : s.loggedIn ? 'found and signed in' : 'found, not signed in (sign in from Proxa: Profile, Models)'}`);
   }
   say(ready ? '\nDone. Close every Chrome window and open Chrome again, then open Proxa: Profile, Models.'
-    : '\nDone. Install Claude Code or Codex CLI and sign in, then close every Chrome window, open Chrome again and open Proxa: Profile, Models.');
+    : '\nDone. Close every Chrome window and open Chrome again, then open Proxa: Profile, Models, and sign in there.');
   say(`To remove it later: "${p.exe}" --uninstall`);
 }
 async function uninstall() {
@@ -215,7 +328,8 @@ async function uninstall() {
   say('Proxa Connector removed. Restart Chrome to finish.');
 }
 
-module.exports = { MODELS, CODEX_OFF, argsFor, promptFor, pickBin, quoteWin, ops, EXTENSION_IDS, modeOf, setupPlan };
+module.exports = { MODELS, CODEX_OFF, argsFor, promptFor, pickBin, quoteWin, ops, EXTENSION_IDS, modeOf, setupPlan,
+  signinArgs, safeLink, cleanCode, readPrompt, lastWords, signinEvents };
 
 // Native messaging framing: 4-byte little-endian length + UTF-8 JSON.
 function send(obj) {
@@ -225,7 +339,9 @@ function send(obj) {
 }
 function serve() {
   let buf = Buffer.alloc(0), busy = 0, ended = false;
-  const maybeExit = () => { if (ended && !busy) process.exit(0); };
+  // A sign-in runs on a long-lived connection (C16a): its end is sent as an event, and closing the connection stops it.
+  signinEvents.on('signin', ev => send({ event: 'signin', ...ev }));
+  const maybeExit = () => { if (ended && !busy) { Object.keys(sessions).forEach(stopSignin); process.exit(0); } };
   process.stdin.on('data', chunk => {
     buf = Buffer.concat([buf, chunk]);
     while (buf.length >= 4) {

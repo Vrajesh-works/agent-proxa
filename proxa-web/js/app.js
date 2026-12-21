@@ -16,7 +16,7 @@ import { fit } from './core/match.js';
 import { FILTER_DEFAULTS, POSTED, EXPERIENCE, filterJobs, changedFilters } from './core/jobfilter.js';
 import { copilotPrompt, checkReply } from './core/copilot.js';
 import { newSession, addStep, addChat, withSession, latest, agentList, homeQueue, logEvents } from './core/session.js';
-import { PROVIDERS, AVAILABLE, MODEL_NAMES, cleanPrefs, label } from './core/models.js';
+import { PROVIDERS, AVAILABLE, MODEL_NAMES, cleanPrefs, label, signinLink } from './core/models.js';
 import { STAGES, stageOf, moveTo, setNotes, board, summary, toCsv, applyMarks, localDay } from './core/tracker.js';
 import { normalizeMaster, masterPrompt } from './core/master.js';
 import { checkMasterSource } from './core/trace.js';
@@ -763,6 +763,48 @@ const LIMIT = {
   codex: 'Codex has no single switch for its tools, so Proxa turns off each one that acts: the shell, commands, apps, browser, images, plugins and web search. It runs in a read-only sandbox in an empty temporary folder, so it cannot change files. A tool added in a later Codex version could still be on until Proxa turns it off too.',
 };
 let connectOpen = false;
+// C16c: the sign-in the extension holds (C16b), as last read: { provider, state, url, code, error } or null.
+let signState = null, signPoll = null;
+const signActive = v => v && (v.state === 'starting' || v.state === 'waiting');
+const signCall = (payload, timeout = 10000) => bridge.call('signin', payload, timeout);
+function watchSignin() {
+  clearTimeout(signPoll);
+  if (!signActive(signState)) return;
+  signPoll = setTimeout(async () => {
+    if (!$('#pbody .md-grid')) return;   // left Profile, Models; the sign-in goes on, and the page picks it up again
+    const was = signState;
+    const v = await signCall({ action: 'state' }).catch(() => null);
+    signState = v?.state === 'idle' ? { provider: was.provider, state: 'failed', error: 'The sign-in stopped. Start it again.' } : v || was;
+    if (signState.state === was.state) return watchSignin();
+    if (signState.state === 'done') { toast(`Signed in to ${PROVIDERS[was.provider].cli}`); signState = null; }
+    models();
+  }, 1200);
+}
+async function startSignin(p) {
+  signState = { provider: p, state: 'starting' };
+  await models();
+  signState = await signCall({ action: 'start', provider: p }, 45000).catch(e => ({ provider: p, state: 'failed', error: e.message }));
+  await models();
+}
+// What the card shows for a tool that is installed and not signed in.
+function signBox(p) {
+  const P = PROVIDERS[p], v = signState?.provider === p ? signState : null;
+  if (v?.state === 'starting') return `<div class="md-sign"><p class="sg-wait"><span class="spin"></span>Starting ${esc(P.cli)}'s sign-in</p></div>`;
+  const url = v?.state === 'waiting' ? signinLink(p, v.url) : '';
+  if (!url) {
+    return `${v?.state === 'failed' ? `<div class="banner bad sg-err">${icon('alert')}<div class="grow">${esc(v.error)}</div></div>` : ''}
+      <div class="sg-start"><button class="btn sm pri" data-signin="${p}">${icon('link')}${v?.state === 'failed' ? 'Try again' : `Sign in with ${esc(P.name)}`}</button></div>
+      <p class="hint">Opens ${esc(P.by)}'s own sign-in page. Proxa never sees your password. Or run <code>${esc(P.login)}</code> in a terminal.</p>`;
+  }
+  const open = `<a class="btn sm" href="${esc(url)}" target="_blank" rel="noopener noreferrer" data-signopen>Open sign-in page${icon('external')}</a>`;
+  const steps = p === 'codex' && /^[A-Z0-9]{4,8}-[A-Z0-9]{4,8}$/.test(v.code || '')
+    ? `<li><span class="n">1</span><div><b>Open ${esc(P.by)}'s sign-in page</b>${open}</div></li>
+       <li><span class="n">2</span><div><b>Enter this code there</b><div class="sg-code"><code>${esc(v.code)}</code><button class="btn sm ghost" data-copy="${esc(v.code)}">${icon('copy')}Copy</button></div><span class="s">It works once and expires in 15 minutes.</span></div></li>`
+    : `<li><span class="n">1</span><div><b>Sign in on ${esc(P.by)}'s page</b>${open}<span class="s">Proxa notices when you are done.</span></div></li>
+       <li><span class="n">2</span><div><b>The page shows a code instead?</b><form class="sg-paste" data-signcode="${p}" autocomplete="off"><input aria-label="Code from ${esc(P.by)}'s page" placeholder="Paste the code" spellcheck="false"><button class="btn sm">Use code</button></form></div></li>`;
+  return `<div class="md-sign" aria-live="polite"><ol class="sg-steps">${steps}</ol>
+    <p class="sg-wait"><span class="spin"></span>Waiting for you to finish signing in<button type="button" class="linkish" data-signcancel="${p}">Cancel</button></p></div>`;
+}
 const ON_WINDOWS = /win/i.test(navigator.userAgentData?.platform || navigator.platform || '');
 async function saveModels(patch) {
   const s = await db.getSettings();
@@ -771,12 +813,14 @@ async function saveModels(patch) {
 }
 async function models() {
   const c = await refreshConn(), prefs = c.prefs;
+  // A sign-in started earlier (or in another tab) is shown again where it stands.
+  if (c.extension && c.connector && !signState) { const v = await signCall({ action: 'state' }, 5000).catch(() => null); if (signActive(v)) signState = v; }
   const tool = p => c.tools[p] || {};
   const state = p => !c.extension || !c.connector ? ['bad', 'Waiting for the connector'] : !tool(p).installed ? ['bad', `${PROVIDERS[p].cli} not found on this computer`]
     : !tool(p).loggedIn ? ['warn', 'Installed, not signed in'] : ['ok', `Ready${tool(p).plan ? `, ${tool(p).plan} plan` : ''}`];
   const fix = p => !c.extension || !c.connector || tool(p).loggedIn ? ''
     : !tool(p).installed ? `<p class="hint">Install <a href="${PROVIDERS[p].install}" target="_blank" rel="noopener">${esc(PROVIDERS[p].cli)}</a>, sign in, then click Check again.</p>`
-    : `<p class="hint">Run <code>${esc(PROVIDERS[p].login)}</code> once in a terminal, or click Sign in in the Proxa side panel. You sign in on ${esc(PROVIDERS[p].by)}'s own page; Proxa never sees it.</p>`;
+    : signBox(p);
   const role = p => p === prefs.default ? '<span class="chip c-dark">Default</span>' : p === prefs.backup ? '<span class="chip c-approved">Backup</span>' : '';
   const card = p => {
     const [dot, st] = state(p), P = PROVIDERS[p];
@@ -812,8 +856,21 @@ async function models() {
     const p = b.dataset.add;
     connectOpen = false;
     await saveModels({ connected: [...prefs.connected, p], default: prefs.default || p, backup: prefs.default && !prefs.backup ? p : prefs.backup });
-    toast(`${label(p)} connected`); models();
+    toast(`${label(p)} connected`);
+    if (tool(p).installed && !tool(p).loggedIn) startSignin(p); else models();   // C16c: straight into its sign-in
   });
+  $$('[data-signin]').forEach(b => b.onclick = () => startSignin(b.dataset.signin));
+  $$('[data-signcancel]').forEach(b => b.onclick = async () => { await signCall({ action: 'cancel', provider: b.dataset.signcancel }).catch(() => {}); signState = null; models(); });
+  $$('[data-copy]').forEach(b => b.onclick = () => navigator.clipboard.writeText(b.dataset.copy).then(() => toast('Code copied'), () => toast('Select the code and copy it', 'err')));
+  $$('[data-signcode]').forEach(f => f.onsubmit = async e => {
+    e.preventDefault();
+    const input = f.querySelector('input'), btn = f.querySelector('button');
+    btn.disabled = true;
+    try { await signCall({ action: 'code', provider: f.dataset.signcode, code: input.value }); input.value = ''; toast('Code sent. Finishing the sign-in.'); }
+    catch (err) { toast(err.message, 'err'); }
+    btn.disabled = false;
+  });
+  watchSignin();
   $$('[data-def]').forEach(b => b.onclick = async () => { const p = b.dataset.def; await saveModels({ default: p, backup: prefs.backup === p ? prefs.default : prefs.backup }); toast(`${label(p)} is your default model`); models(); });
   $$('[data-backup]').forEach(b => b.onclick = async () => { await saveModels({ backup: b.dataset.backup }); toast(`${label(b.dataset.backup)} is your backup`); models(); });
   $$('[data-nobackup]').forEach(b => b.onclick = async () => { await saveModels({ backup: '' }); toast('No backup model'); models(); });

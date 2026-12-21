@@ -2,7 +2,7 @@
 // handoffs the side panel fills forms from (C6c, C7), the synced master, account and models and the pending job of the
 // job page panel (C8, C13c), and the events the user makes with a handoff for its Agent session (C13d). It reads no
 // pages and never submits, applies or sends.
-import { PROVIDERS, cleanPrefs } from './core/models.js';
+import { PROVIDERS, cleanPrefs, signinLink, cleanSigninCode } from './core/models.js';
 const get = async k => (await chrome.storage.local.get(k))[k];
 
 // Only the Proxa web app may call the page ops, and only these (security review S1, 2026-12-20).
@@ -12,7 +12,7 @@ const KNOWN_APPS = [['http://localhost:8080', '/'], ['https://proxafor.me', '/']
 export const appOrigins = listed => KNOWN_APPS.filter(([o]) => !Array.isArray(listed) || listed.some(m => m.startsWith(`${o}/`)));
 const listedApps = (() => { try { return chrome.runtime.getManifest().content_scripts.flatMap(c => c.matches); } catch { return null; } })();
 export const APP_ORIGINS = appOrigins(listedApps);
-export const PAGE_OPS = new Set(['ping', 'ask', 'handoff', 'unstage', 'sync', 'forget', 'inbox', 'events']);
+export const PAGE_OPS = new Set(['ping', 'ask', 'handoff', 'unstage', 'sync', 'forget', 'inbox', 'events', 'signin']);
 // Job sites the side panel may fill, as optional host permissions the user grants in Chrome's prompt (manifest.json).
 export const ATS = ['https://boards.greenhouse.io/*', 'https://job-boards.greenhouse.io/*', 'https://jobs.lever.co/*', 'https://jobs.ashbyhq.com/*'];
 export const MAX_PDF = 2 * 1024 * 1024;
@@ -25,9 +25,12 @@ chrome.sidePanel.setPanelBehavior?.({ openPanelOnActionClick: true }).catch(() =
 // ---- Models (C13a, C13c) ----
 // The user's own model tools (Claude Code, Codex CLI) through the local Proxa Connector, with their own plans.
 const HOST = 'com.proxa.connector';
+const DOWNLOAD = 'https://github.com/Vrajesh-works/agent-proxa/releases/latest/download/ProxaConnector.exe';
+const NOT_INSTALLED = `Proxa Connector not installed. On Windows download it from ${DOWNLOAD} and open it; on a Mac run install.sh. Then restart Chrome.`;
+const OUT_OF_DATE = `The Proxa Connector on this computer is out of date. On Windows download the new one from ${DOWNLOAD} and open it; on a Mac run install.sh again. Then restart Chrome.`;
 const native = (op, payload = {}) => new Promise((res, rej) => {
   chrome.runtime.sendNativeMessage(HOST, { op, payload }, r => {
-    if (chrome.runtime.lastError) return rej(new Error('Proxa Connector not installed. On Windows download it from https://github.com/Vrajesh-works/agent-proxa/releases/latest/download/ProxaConnector.exe and open it; on a Mac run install.sh. Then restart Chrome.'));
+    if (chrome.runtime.lastError) return rej(new Error(NOT_INSTALLED));
     r?.ok ? res(r.data) : rej(new Error(r?.error || 'Connector error'));
   });
 });
@@ -36,7 +39,7 @@ async function modelStatus() {
   let tools = {}, connector = '', error = '';
   try { ({ connector, ...tools } = await native('status')); } catch (e) { error = e.message; }
   // A connector from before C13 answers for Claude Code only, without per-tool status: it must be installed again.
-  if (connector && !tools.claude) { connector = ''; tools = {}; error = 'The Proxa Connector on this computer is out of date. On Windows download the new one from https://github.com/Vrajesh-works/agent-proxa/releases/latest/download/ProxaConnector.exe and open it; on a Mac run install.sh again. Then restart Chrome.'; }
+  if (connector && !tools.claude) { connector = ''; tools = {}; error = OUT_OF_DATE; }
   const ready = models.connected.some(p => tools[p]?.installed && tools[p]?.loggedIn);
   return { connector, error, tools, models, ready };
 }
@@ -44,6 +47,70 @@ let statusCache = null, statusAt = 0;
 async function cachedStatus(force) {
   if (!force && statusCache && Date.now() - statusAt < 60000) return statusCache;
   statusCache = await modelStatus(); statusAt = Date.now(); return statusCache;
+}
+
+// ---- Sign in to a model tool from Proxa (C16b) ----
+// One sign-in at a time, on a native messaging port: the connector keeps the tool's own sign-in running while the port
+// is open (an open port also keeps this service worker alive), and closing the port stops it.
+const SIGNIN_ACTIONS = ['start', 'state', 'code', 'cancel'];
+export function cleanSignin(r) {
+  const action = r?.action;
+  if (!SIGNIN_ACTIONS.includes(action)) throw new Error('Unknown action');
+  if (action === 'state') return { action };
+  const P = PROVIDERS[r.provider];
+  if (!P) throw new Error('Unknown provider');
+  if (P.soon) throw new Error(`${P.cli} is not supported by Proxa yet.`);
+  if (action !== 'code') return { action, provider: r.provider };
+  if (r.provider !== 'claude') throw new Error('Only Claude asks for a pasted code.');
+  const code = cleanSigninCode(r.code);
+  if (!code) throw new Error('That does not look like a sign-in code.');
+  return { action, provider: r.provider, code };
+}
+let signin = null, portId = 0;
+const signinView = () => (signin ? { provider: signin.provider, state: signin.state, url: signin.url, code: signin.code, error: signin.error } : { state: 'idle' });
+const active = s => !!s && (s.state === 'starting' || s.state === 'waiting');
+function endSignin(s, state, error = '') {
+  if (signin !== s || !active(s)) return;
+  Object.assign(s, { state, error: String(error).slice(0, 400) });
+  statusCache = null;   // the app sees the new status at once
+  try { s.port.disconnect(); } catch { /* closed */ }
+}
+async function startSignin(provider) {
+  if (active(signin)) endSignin(signin, 'cancelled');
+  const port = chrome.runtime.connectNative(HOST), pending = new Map();
+  const s = { provider, state: 'starting', url: '', code: '', error: '', port };
+  const call = (op, payload) => new Promise((res, rej) => { const id = ++portId; pending.set(id, { res, rej }); port.postMessage({ id, op, payload }); });
+  signin = s;
+  port.onMessage.addListener(m => {
+    if (m?.event === 'signin') { if (m.provider === provider) endSignin(s, m.ok ? 'done' : m.cancelled ? 'cancelled' : 'failed', m.ok ? '' : m.error || 'The sign-in failed.'); return; }
+    const w = pending.get(m?.id);
+    if (!w) return;
+    pending.delete(m.id);
+    m.ok ? w.res(m.data) : w.rej(new Error(m.error || 'Connector error'));
+  });
+  port.onDisconnect.addListener(() => {
+    const msg = chrome.runtime.lastError ? NOT_INSTALLED : 'The Proxa Connector stopped before the sign-in finished. Start it again.';
+    for (const w of pending.values()) w.rej(new Error(msg));
+    pending.clear();
+    endSignin(s, 'failed', msg);
+  });
+  try {
+    const r = await call('signin', { provider });
+    const url = signinLink(provider, r?.url), code = provider === 'codex' ? String(r?.code || '') : '';
+    if (!url || (provider === 'codex' && !/^[A-Z0-9]{4,8}-[A-Z0-9]{4,8}$/.test(code))) throw new Error(`${PROVIDERS[provider].cli} did not show a sign-in link Proxa can trust.`);
+    if (signin === s && s.state === 'starting') Object.assign(s, { state: 'waiting', url, code, sendCode: c => call('signinCode', { provider, code: c }) });
+  } catch (e) { endSignin(s, 'failed', /Unknown op/.test(e.message) ? OUT_OF_DATE : e.message); }
+  return signinView();
+}
+async function signinOp(payload) {
+  const r = cleanSignin(payload);
+  if (r.action === 'start') return startSignin(r.provider);
+  if (r.action === 'cancel') { if (active(signin) && signin.provider === r.provider) endSignin(signin, 'cancelled'); return signinView(); }
+  if (r.action === 'code') {
+    if (!active(signin) || signin.provider !== r.provider || !signin.sendCode) throw new Error('No Claude sign-in is running. Start it again.');
+    await signin.sendCode(r.code);
+  }
+  return signinView();
 }
 
 // The page's request is rebuilt from known fields with a capped size, never forwarded as is (security review S7).
@@ -213,11 +280,12 @@ const ops = {
   forget,
   inbox,
   events,
+  signin: signinOp,
   // Side panel only:
   stageJob,
   logEvent,
   status: () => cachedStatus(true),
-  login: async ({ provider }) => { if (!PROVIDERS[provider]) throw new Error('Unknown provider'); return native('login', { provider }); },
+
 };
 // The extension's own pages (the side panel, also when opened as a tab) may use every op; Chrome sets sender.url and a
 // web page cannot make it an extension address. Anything else: only the Proxa app's content script, only page ops.

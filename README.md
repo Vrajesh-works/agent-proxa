@@ -59,8 +59,11 @@ Credentials, OAuth client ID, Web application, authorized JavaScript origins `ht
      executable application); a `connector-v*` tag builds and releases it (`.github/workflows/connector.yml`).
    - From the repository instead: `powershell -ExecutionPolicy Bypass -File proxa-connector\install.ps1` (Windows)
      or `sh proxa-connector/install.sh` (macOS or Linux).
-3. Sign in to the tool you use, once, in a terminal: `claude auth login` or `codex login`. Proxa never sees
-   the sign-in.
+3. Sign in from the app (C16): on **Profile, Models**, a tool that is installed and not signed in has **Sign in with
+   Claude** or **Sign in with ChatGPT**. The connector starts the tool's own sign-in and the card shows its link
+   (and, for ChatGPT, the one-time code to type there); the card turns Ready when you finish. You sign in on
+   Anthropic's or OpenAI's own page; Proxa never sees the password or the tool's saved sign-in. The terminal still
+   works: `claude auth login` or `codex login`.
 4. In the app, **Profile, Models**: Claude is connected to start with; **+ Connect a model** adds ChatGPT (Codex CLI);
    Gemini is shown as coming soon and cannot be connected yet. Pick a **default** and, if you like, a **backup**: a call that fails on the default (not
    installed, not signed in, an error) goes once to the backup, and the Agent session says so. Each card says how
@@ -142,7 +145,7 @@ nothing. **Download CSV** exports the list.
 ## Status, 2026-12-20
 
 What ran:
-- the tests, 162 of 162;
+- the tests, 171 of 171;
 - the fixture eval: 26 cases, 21 caught, 5 known gaps missed;
 - a Playwright E2E run of the whole pipeline in local test mode (`evidence/28-e2e-c12.txt`);
 - autofill on a fixture form, and the real extension's handoff in Chromium (`evidence/11-autofill-e2e.txt`);
@@ -158,6 +161,10 @@ What ran:
 - the one-click connector (C15): the built `ProxaConnector.exe` installs into a temporary LocalAppData, the real
   extension reaches it, Models drops its setup card, and `--uninstall` removes the keys and the folder; the real
   browser registrations are backed up and restored (`evidence/40-e2e-c15-connector.txt`);
+- sign in from Proxa (C16): the real app, extension and connector with stand-ins for both tools: ChatGPT's link and
+  one-time code, Claude's full link, a wrong code, Cancel and a good code, each card turning Ready without a reload
+  (`evidence/46-e2e-c16-signin.txt`); and the connector against the real Claude Code and Codex CLI in throwaway
+  config folders, link and code found, cancel leaves nothing running (`evidence/47-signin-real-tools.txt`);
 - one dev-split live call through the connector.
 
 Not run yet, each recorded in its own file once it runs:
