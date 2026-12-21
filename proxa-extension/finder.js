@@ -23,6 +23,13 @@ const NON_US = /\b(canada|toronto|vancouver|montreal|ontario|british columbia|in
 const US_NAME = /\b(united states|usa|u\.s\.|us-remote|remote[ -]?(?:\(|-|,)?\s*us\b|new york|san francisco|seattle|boston|austin|chicago|los angeles|denver|atlanta|us|united states of america|remote us)\b/i;
 const US_STATE = /\b(AL|AK|AZ|AR|CA|CO|CT|DE|DC|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY)\b/;
 const US_HINT = { test: l => US_NAME.test(l) || US_STATE.test(l) };
+// C14a: one place for a job listed in several (separated by ";"), a US one first, and how many more.
+export function placeLabel(location) {
+  const parts = String(location || '').split(';').map(s => s.trim()).filter(Boolean);
+  if (!parts.length) return '';
+  const first = parts.find(p => US_HINT.test(p)) || parts[0];
+  return parts.length > 1 ? `${first} +${parts.length - 1}` : first;
+}
 const CLEARANCE_RE = /(security clearance|clearance (?:is |will be )?(?:required|needed)|active (?:secret|top secret|ts)\b|\bts\/sci\b|top secret|\bsecret clearance\b|public trust|polygraph|\bdod\b.{0,30}clearance|ability to obtain (?:a |an )?(?:u\.?s\.? )?(?:government |security )?clearance|eligib\w+ (?:to obtain|for) (?:a |an )?(?:security )?clearance|\bsci eligib)/i;
 const CITIZEN_RE = /(u\.?s\.? citizen(?:ship|s)?(?: (?:is |are )?(?:required|only|needed))?|citizenship (?:is |will be )?(?:required|needed)|must be (?:a )?(?:u\.?s\.? )?citizen|\bu\.?s\.? persons?\b|\bitar\b|export[- ]control|(?:green card|permanent resident)s? (?:holder )?(?:or|and) (?:u\.?s\.? )?citizens?|citizens? or (?:lawful )?permanent residents?)/i;
 const EEO = /(discriminat|regardless of|protected (?:class|status)|equal opportunity|national origin|without regard)/i;

@@ -10,7 +10,7 @@ import * as auth from './auth.js';
 import { GOOGLE_CLIENT_ID, CONNECTOR_DOWNLOAD, EXTENSION_STORE_URL } from './config.js';
 import { extractText } from './upload.js';
 import { DEMO_RESUME_TEXT } from './demo.js';
-import { DEFAULTS as FIND, fetchBoards, greenhouseDetail } from './finder.js';
+import { DEFAULTS as FIND, fetchBoards, greenhouseDetail, placeLabel } from './finder.js';
 import { tailorOne, parseTailored } from './core/agent.js';
 import { fit } from './core/match.js';
 import { FILTER_DEFAULTS, POSTED, EXPERIENCE, filterJobs, changedFilters } from './core/jobfilter.js';
@@ -204,7 +204,7 @@ async function drawResults() {
   const row = ({ job: j, fit: f, pending }) => `<article class="fd-row">
       <div class="fd-score${f.score === null ? ' none' : ''}" title="Skill overlap with your master resume">${pending ? '<span class="spin"></span><span>reading</span>' : `<b>${f.score === null ? '-' : `${f.score}%`}</b><span>overlap</span>`}</div>
       <div class="grow fd-main"><a class="fd-title" href="${esc(safeUrl(j.url))}" target="_blank" rel="noopener noreferrer">${esc(j.title)}</a>
-        <span class="s">${esc(j.company)}${j.location ? ` · ${esc(j.location.split(/[;]/)[0])}` : ''}${j.posted ? ` · posted ${esc(ago(j.posted))}` : ''}</span>
+        <span class="s">${esc(j.company)}${j.location ? ` · ${esc(placeLabel(j.location))}` : ''}${j.posted ? ` · posted ${esc(ago(j.posted))}` : ''}</span>
         <div class="fd-chips">${pending ? '<span class="fd-wait">Reading the job description for skills and requirements</span>' : `${chips(f.matched, 'c-approved')}${chips(f.missing, 'fd-gap')}${chips(f.flags, '')}`}</div></div>
       ${action(j, pending)}</article>`;
   $('#fd-card').innerHTML = items.length ? `<div class="fd-list">${items.slice(0, shown).map(row).join('')}</div>${items.length > shown ? `<div class="fd-more"><button class="btn" id="fd-more">Show ${Math.min(50, items.length - shown)} more</button></div>` : ''}<p class="hint" style="padding:0 20px 16px">Filled skills are in your master. Dashed ones the posting names and your master does not show: gaps for you to judge, never added to a resume.</p>`
@@ -455,7 +455,7 @@ async function agentSession(id) {
   const TABS = [['log', 'Log'], ...(html ? [['resume', 'Resume'], ['src', 'Where each line came from']] : []), ['jd', 'Job posting'], ['chat', 'Chat']];
   view.innerHTML = `<div class="fade">
   <a class="crumb" href="#/agent">${icon('left')}Agent</a>
-  <div class="head"><div class="flex" style="gap:14px">${logoSq(job.company)}<div><h1>${esc(job.title)}</h1><p class="lead">${esc(job.company)}${job.location ? ' · ' + esc(job.location.split(/[;]/)[0]) : ''}${f && f.score !== null ? ` · ${f.score}% skill overlap` : ''}${link ? ` · <a href="${esc(link)}" target="_blank" rel="noopener noreferrer">View posting ${icon('external')}</a>` : ''}</p></div></div></div>
+  <div class="head"><div class="flex" style="gap:14px">${logoSq(job.company)}<div><h1>${esc(job.title)}</h1><p class="lead">${esc(job.company)}${job.location ? ' · ' + esc(placeLabel(job.location)) : ''}${f && f.score !== null ? ` · ${f.score}% skill overlap` : ''}${link ? ` · <a href="${esc(link)}" target="_blank" rel="noopener noreferrer">View posting ${icon('external')}</a>` : ''}</p></div></div></div>
   ${!master ? `<div class="banner warn">${icon('alert')}<div class="grow">You have no master resume, so this resume cannot be shown or approved.</div><a class="btn sm" href="#/profile/master">Master resume</a></div>` : ''}
   <div class="detail"><div style="display:flex;flex-direction:column;gap:16px">${decisionCard()}${trackCard(job)}${checkCard()}</div>
   <div><div class="tabs" role="tablist">${TABS.map(([k, t]) => `<button data-t="${k}" role="tab">${t}</button>`).join('')}</div><div id="tabbody"></div></div></div></div>`;
@@ -563,7 +563,7 @@ async function tracker() {
   const tracked = cols.reduce((n, c) => n + c.cards.length, 0);
   const card = c => `<article class="tk-card${c.followUp ? ' due' : ''}">
       <a class="tk-title" href="${sessionHref(c.job.id)}">${esc(c.job.title)}</a>
-      <span class="tk-co">${esc(c.job.company)}${c.job.location ? ` · ${esc(c.job.location.split(/[;]/)[0])}` : ''}</span>
+      <span class="tk-co">${esc(c.job.company)}${c.job.location ? ` · ${esc(placeLabel(c.job.location))}` : ''}</span>
       <a class="tk-res" href="${sessionHref(c.job.id)}">${icon('file')}View resume</a>
       <span class="tk-when">${esc(STAGE_LABEL[c.stage])} ${esc(daysAgo(c.days))}${c.followUp ? ' <span class="chip c-ready">Follow up</span>' : ''}</span>
       ${c.job.track?.notes ? `<p class="tk-note">${esc(c.job.track.notes)}</p>` : ''}

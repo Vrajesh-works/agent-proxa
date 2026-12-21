@@ -289,6 +289,9 @@ plumbing (which company boards are read, title words that rule a job out) out of
   employers, hide jobs that will not sponsor, hide staffing agencies, a text search over title, company, location
   and matched skills, and the order (best match or newest). A job with no date is kept only when the date filter is
   any time. Changing a job title starts a new search; nothing else does.
+  A job listed in several places shows one place and how many more (`placeLabel`): a US place first, so a job
+  open in Canada and the United States never reads as Canada only under the United States filter (found in the demo
+  dry run of 2026-12-21: GitLab's "Remote, Canada; Remote, United States" showed as "Remote, Canada").
 - **C14b. Descriptions as needed:** a board that lists jobs without descriptions (Greenhouse) has each one read only
   when the current filters show the job: at most 80 at a time, 8 at once, each read once and kept with the search.
   Until it is read, the row says so and has no overlap score; the experience, clearance and citizenship screens

@@ -18,6 +18,7 @@ does not stand behind, and adds what only he knows (what he expected, what surpr
 | 8 | Ed25519 for the connector's release signatures | A security note pointed to current US guidance (P-384 until post-quantum signatures are available in Node). Switched before anything depended on the key | `cdf4513` |
 | 9 | The self-update unit tests | They wrote into the real `~/.proxa-connector.log`; the test now uses its own home folder | `cdf4513` |
 | 10 | A C17e test that passed on Windows | Failed on the Linux runner and blocked a site deploy: it compared paths built two ways. Rewritten to check the actual claim | `3875d5b` |
+| 12 | A dry run of the demo on the real job boards | Two findings. GitLab's job, open in Canada and the United States, showed as "Remote, Canada" under the United States filter: the list showed only the first place. Fixed test first (`placeLabel`). And in local test mode the side panel shows the real model, and its Draft answers would use it, while the app uses the Replay model; not fixed, recorded in `SIGNOFF.md` | `evidence/69-demo-dry-run.txt`, `68-red-place-label.txt`, `70-green-place-label.txt` |
 | 11 | The Web Store submission | Submitted before the connector knew the store's extension id; connector 0.8.1 added it the same hour and installed connectors take it through their update | `153102d` |
 
 ## Checked, changed or learned; and what is unresolved

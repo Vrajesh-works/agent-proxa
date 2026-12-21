@@ -32,6 +32,9 @@ until he writes it.
 - **Edge and Brave.** The installer registers them; only Chromium was driven.
 - **Tailoring quality with Codex CLI.** The held-out eval used Claude Sonnet only.
 - **Google sign-in on `http://localhost:8080`.** That origin is not yet added to the OAuth client; local runs use test mode.
+- **Test mode in the extension.** In local test mode the app uses the seeded Replay model, but the side panel shows
+  the user's real model and its Draft answers would call it (found in the demo dry run, `evidence/69-demo-dry-run.txt`;
+  not fixed).
 - **Security beyond the reviews listed.** No external review; the Google token's signature is not verified (no backend).
 
 ## Not claiming

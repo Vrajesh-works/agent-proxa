@@ -31,6 +31,7 @@ row. "Claude ran" means Claude (Opus 5.5) ran the command in this repository dur
 | Fresh clone from GitHub | `git clone`, `npm test`, `npm run eval`, `npm run serve` in an empty folder | 190 pass; 22 caught; every page served | `evidence/66-fresh-clone-claude.txt` (Claude, 2026-12-21; not a stranger run) |
 | E2E: the real app and the real unpacked extension in Chromium, seeded Replay model or stand-in tools | `node evidence/e2e/<name>-e2e.mjs` (Playwright, local server) | One log per run; all PASS in the final runs | `evidence/11, 15, 18, 21, 24, 28, 31, 33, 36, 40, 43, 46, 48, 51, 52, 55, 58, 59, 60, 63, 64`; screenshots and what each shows: `evidence/e2e/README.md` |
 | The built connector: install, reach it from the extension, uninstall, with registry keys backed up and restored | `node evidence/e2e/connector-e2e.mjs` | All PASS on 0.8.1 | `evidence/64-e2e-connector-0.8.1.txt` |
+| Demo dry run: the recording's clicks on the real job boards | `node evidence/e2e/demo-dry-run.mjs` | 13 steps, no page errors; found the location label defect (fixed) and the test-mode gap in the side panel (open) | `evidence/69-demo-dry-run.txt` |
 | Self-update: two real builds, local stand-in for the releases page, wrong-key release refused | `node evidence/e2e/self-update-e2e.mjs` | 22 of 22 PASS | `evidence/63-e2e-c17e-store-id.txt` |
 
 ## Model output (real models)

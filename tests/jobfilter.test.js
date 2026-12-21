@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { MASTER } from './fixtures.js';
-import { fetchBoards, DEFAULTS } from '../proxa-web/js/finder.js';
+import { fetchBoards, DEFAULTS, placeLabel } from '../proxa-web/js/finder.js';
 import { FILTER_DEFAULTS, POSTED, EXPERIENCE, filterJobs, changedFilters, needsDetail, MAX_DETAIL } from '../proxa-web/js/core/jobfilter.js';
 
 const NOW = 1_800_000_000_000, H = 3600e3;
@@ -106,4 +106,16 @@ test('C14c the Jobs page has no board list; Settings has the background rules', 
   const jobsSrc = app.slice(app.indexOf('async function jobsPage'), app.indexOf('/* ---------------- agent sessions'));
   assert.ok(!/c-boards|c-exclude|c-skip/.test(jobsSrc), 'boards, excluded words and skipped companies are not on the Jobs page');
   assert.ok(/id="c-boards"/.test(app) && /id="c-exclude"/.test(app) && /id="c-skip"/.test(app), 'they are in Settings');
+});
+
+test('C14a a job in several places shows a US place first and how many more', () => {
+  assert.equal(placeLabel('Remote, Canada; Remote, United States'), 'Remote, United States +1', 'GitLab, demo dry run 2026-12-21');
+  assert.equal(placeLabel('Toronto, ON; New York, NY; London'), 'New York, NY +2');
+  assert.equal(placeLabel('Boston, MA'), 'Boston, MA');
+  assert.equal(placeLabel('London; Berlin'), 'London +1', 'no US place: the first one');
+  assert.equal(placeLabel(' Remote ; '), 'Remote', 'empty parts are not counted');
+  assert.equal(placeLabel(''), '');
+  assert.equal(placeLabel(undefined), '');
+  const app = readFileSync(new URL('../proxa-web/js/app.js', import.meta.url), 'utf8');
+  assert.ok(!/location\.split\(/.test(app), 'every place in the app uses placeLabel');
 });
