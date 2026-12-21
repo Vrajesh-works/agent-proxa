@@ -62,7 +62,7 @@ try {
   ctx.setDefaultTimeout(30000);
   let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
   const st = await sw.evaluate(() => new Promise(res => chrome.runtime.sendNativeMessage('com.proxa.connector', { op: 'status', payload: {} }, r => res(r || { error: chrome.runtime.lastError?.message }))));
-  expect('the extension talks to the installed program: version 0.6.0 with each tool\'s status', st?.ok && st.data.connector === '0.6.0' && 'claude' in st.data && 'codex' in st.data, { ok: st?.ok, connector: st?.data?.connector, error: st?.error });
+  expect('the extension talks to the installed program: version 0.6.1 with each tool\'s status', st?.ok && st.data.connector === '0.6.1' && 'claude' in st.data && 'codex' in st.data, { ok: st?.ok, connector: st?.data?.connector, error: st?.error });
 
   // ---- The app: Models shows the tools, no setup card ----
   const app = await ctx.newPage();

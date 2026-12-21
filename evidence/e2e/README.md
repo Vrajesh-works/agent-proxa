@@ -192,3 +192,6 @@ the installed copy (version 0.6.0), runs `--uninstall`, and restores the keys.
 Defects found while taking these, and fixed before the commit that added them: `--uninstall` left its folder behind because
 Node quoted the cleanup command for cmd.exe; a store install would have trusted the `http://localhost:8080` app page (the
 store package now drops it, and the extension trusts only the app sites its manifest lists).
+
+Rerun with connector 0.6.1 (log: `../43-e2e-c15-connector-args.txt`), after `--version` on the released 0.6.0 program
+installed it: any argument it does not know now prints its version and usage and changes nothing (`../42-red-connector-args.txt`).

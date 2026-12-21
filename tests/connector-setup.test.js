@@ -20,6 +20,9 @@ test('C15a started by Chrome it is the host; opened by the user it installs; --u
   assert.equal(host.modeOf(['chrome-extension://abc/', '--parent-window=0'], true), 'host');
   assert.equal(host.modeOf([], true), 'install');
   assert.equal(host.modeOf(['--uninstall'], true), 'uninstall');
+  assert.equal(host.modeOf(['--install'], true), 'install');
+  assert.equal(host.modeOf(['--version'], true), 'help', 'an unknown argument must never install');
+  assert.equal(host.modeOf(['--unistall'], true), 'help', 'nor a typo');
   assert.equal(host.modeOf([], false), 'host', 'as a script (install.ps1, install.sh) it is always the host');
   assert.equal(host.modeOf(['--uninstall'], false), 'host');
 });

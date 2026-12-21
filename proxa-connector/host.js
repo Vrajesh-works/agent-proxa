@@ -7,7 +7,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const VERSION = '0.6.0';
+const VERSION = '0.6.1';
 // Each call gets its own private folder (mkdtemp, owner-only) as its working folder, removed afterwards.
 const LOG = path.join(os.homedir(), '.proxa-connector.log');
 const log = m => { try { fs.appendFileSync(LOG, `${new Date().toISOString()} ${m}\n`); } catch {} };
@@ -159,7 +159,9 @@ const HOST_NAME = 'com.proxa.connector';
 const BROWSERS = ['Google\\Chrome', 'Microsoft\\Edge', 'BraveSoftware\\Brave-Browser', 'Chromium'];
 function modeOf(args, sea) {
   if (args.some(a => String(a).startsWith('chrome-extension://')) || !sea) return 'host';
-  return args.includes('--uninstall') ? 'uninstall' : 'install';
+  if (args.length === 0 || (args.length === 1 && args[0] === '--install')) return 'install';
+  if (args.length === 1 && args[0] === '--uninstall') return 'uninstall';
+  return 'help'; // never install on an argument it does not know
 }
 function setupPlan({ localAppData, ids = EXTENSION_IDS }) {
   const dir = path.win32.join(localAppData, 'Proxa', 'Connector');
@@ -247,7 +249,9 @@ const isSea = () => { try { return require('node:sea').isSea(); } catch { return
 if (require.main === module || isSea()) {
   const mode = modeOf(process.argv.slice(2), isSea());
   if (mode === 'host') serve();
-  else (mode === 'install' ? install() : uninstall())
+  else if (mode === 'help') {
+    say(`Proxa Connector ${VERSION}\nOpen it with no arguments (double-click) to install it for this Windows user; run it with --uninstall to remove it.`);
+  } else (mode === 'install' ? install() : uninstall())
     .catch(e => say(`\nSomething went wrong: ${e.message}\nClose Chrome and open this file again.`))
     .then(pause).then(() => process.exit(0));
 }

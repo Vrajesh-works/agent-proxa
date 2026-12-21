@@ -307,13 +307,15 @@ the connector stays a separate program, installed with one download.
 - **C15a. One program, three modes (`proxa-connector/host.js`, still one file):** built as a single Windows program
   (`ProxaConnector.exe`, Node's single executable application, by `scripts/build-connector.mjs`). Started by Chrome
   (an argument that starts with `chrome-extension://`) it is the native messaging host, exactly as before. Opened by
-  the user (no such argument) it installs itself for the current Windows user, no administrator needed: copies itself
+  the user with no arguments (a double-click) it installs itself for the current Windows user, no administrator needed: copies itself
   to `%LOCALAPPDATA%\Proxa\Connector`, writes the host manifest there with the Proxa extension ids (the unpacked id in
   `extension-id.json` and, once known, the Web Store id) as the only allowed origins, registers it under
   `HKCU\Software\...\NativeMessagingHosts\com.proxa.connector` for Chrome, Edge, Brave and Chromium, and says which
   model tools it found and whether each is signed in. With `--uninstall` it removes those keys, the manifest and the
   program. Run as a script (`node host.js`, the install.ps1 and install.sh path), it is always the host, as before.
   It never reads or stores a credential; it writes nothing outside that folder and those keys.
+  Any other argument (for example `--version` or a typo) changes nothing: it prints the version and how to install
+  and remove it. Found when `--version` on the released program installed it.
 - **C15b. Where it comes from:** a GitHub Actions workflow builds the program on Windows from the tagged source and
   attaches it, with its SHA-256, to a GitHub release; nothing binary is committed. The program is not code-signed, so
   Windows SmartScreen warns on first run; Profile, Models says so and how to continue.
