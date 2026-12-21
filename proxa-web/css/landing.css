@@ -228,3 +228,21 @@ html.motion .specimen:not(.in) .flag{opacity:0;transform:translateY(8px)}
 .loop.pinned{padding-top:104px}
 .loop.pinned .sec-h{margin-bottom:36px}
 .loop.pinned .loop-body{height:clamp(420px,calc(100vh - 330px),660px)}
+
+/* Privacy policy (privacy.html): one readable column on the landing page's type. */
+.lp .wrap.legal{max-width:calc(760px + 2 * var(--gut));padding-top:64px;padding-bottom:96px}
+.legal-page .top{border-bottom-color:var(--border)}
+.legal h1{font-size:clamp(44px,6vw,72px);margin-bottom:22px}
+.legal-lead{font-size:18px;line-height:1.6;color:var(--text-2);max-width:680px}
+.legal-toc{display:flex;flex-wrap:wrap;gap:8px;margin:36px 0 8px}
+.legal-toc a{font-size:13px;font-weight:600;color:var(--text-2);padding:6px 12px;border:1px solid var(--border);border-radius:999px}
+.legal-toc a:hover{color:var(--text);border-color:var(--border-strong);text-decoration:none}
+.legal section{padding-top:40px;scroll-margin-top:88px}
+.legal h2{font:600 24px/1.25 var(--display);letter-spacing:-.02em;margin-bottom:12px}
+.legal p,.legal li{font-size:15.5px;line-height:1.7;color:var(--text-2)}
+.legal p + p,.legal ul + p{margin-top:12px}
+.legal ul{margin:12px 0 0;padding-left:20px}
+.legal li + li{margin-top:6px}
+.legal b{color:var(--text)}
+.legal p a,.legal li a{color:var(--accent-ink);text-decoration:underline;text-underline-offset:3px}
+@media(max-width:640px){.lp .wrap.legal{padding-top:40px}.legal-lead{font-size:16px}}

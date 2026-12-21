@@ -83,7 +83,8 @@ async function takeEventsNow() {
   if (moved.length) toast(`${moved.length === 1 ? `${moved[0].title} at ${moved[0].company} is` : `${moved.length} jobs are`} now Applied, from the extension`);
   return logged.size;
 }
-const signOut = async () => { await forgetExt(); auth.signOut(); toast('Signed out'); showAuth(); };
+// Signing out also drops what the extension holds for this account: approved resumes, master, account and models.
+const signOut = async () => { await unstage({ all: true }); await forgetExt(); auth.signOut(); toast('Signed out'); showAuth(); };
 
 let conn = { ready: false };
 async function refreshConn() {
@@ -774,7 +775,7 @@ async function settings() {
     <div class="card"><div class="card-h"><h3>Appearance</h3></div><div class="card-b"><button class="btn" id="s-theme">${icon(dark ? 'sun' : 'moon')}${dark ? 'Light' : 'Dark'} mode</button></div></div>
   </div><div style="display:flex;flex-direction:column;gap:16px">
     <div class="card"><div class="card-h"><h3>Account and data</h3></div><div class="card-b">
-      <p class="t2" style="font-size:13px">Signed in as <b>${esc(u.name)}</b>${u.e2e ? ' (local test account)' : ` with Google (${esc(u.email)})`}. Everything Proxa keeps is in this browser only: your master resume, jobs, sessions, decisions and the tracker.</p>
+      <p class="t2" style="font-size:13px">Signed in as <b>${esc(u.name)}</b>${u.e2e ? ' (local test account)' : ` with Google (${esc(u.email)})`}. Everything Proxa keeps is in this browser only: your master resume, jobs, sessions, decisions and the tracker. <a href="../privacy.html" target="_blank" rel="noopener">Privacy policy</a></p>
       <div class="flex wrapf" style="margin-top:12px"><button class="btn" id="s-clear">${icon('refresh')}Clear search results</button><button class="btn" id="s-out">${icon('logout')}Sign out</button></div>
       <button class="btn block" id="s-wipe" style="margin-top:12px;color:var(--bad)">${icon('trash')}Delete all my data</button>
     </div></div>
@@ -818,7 +819,7 @@ function showAuth() {
     <h1>Sign in to Proxa</h1><p class="sub">Use your Google account. Your resumes and applications stay in this browser.</p>
     <div id="g-btn" style="min-height:44px;display:flex;justify-content:center"></div>
     <div class="err" id="a-err" role="alert"></div>
-    <p class="hint" style="margin-top:22px">Google tells Proxa your name, email and picture, and nothing else. Proxa keeps them in this browser to know whose data to open.</p>
+    <p class="hint" style="margin-top:22px">Google tells Proxa your name, email and picture, and nothing else. Proxa keeps them in this browser to know whose data to open. <a href="../privacy.html">Privacy policy</a></p>
   </div></div></div>`;
   const err = m => { const e = $('#a-err'); e.textContent = m; e.classList.toggle('on', !!m); };
   if (!GOOGLE_CLIENT_ID) { $('#g-btn').innerHTML = `<div class="banner warn" style="margin:0;width:100%">${icon('alert')}<div class="grow">Google sign-in is not set up in this copy yet. Add a client ID in js/config.js (see README).</div></div>`; return; }

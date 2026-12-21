@@ -43,7 +43,8 @@ user to the real models on your computer.
 
 Google sign-in needs a Google OAuth client ID in `proxa-web/js/config.js` (Google Cloud Console, APIs and Services,
 Credentials, OAuth client ID, Web application, authorized JavaScript origins `http://localhost:8080` and
-`https://proxafor.me`). Without one, the sign-in page says it is not set up. The hosted copy is https://proxafor.me/
+`https://proxafor.me`). Without one, the sign-in page says it is not set up. The consent screen's privacy policy link is
+`https://proxafor.me/privacy.html` (`proxa-web/privacy.html`), which states what Proxa keeps and sends. The hosted copy is https://proxafor.me/
 (GitHub Pages). The extension never trusts the shared github.io origin (S12).
 
 ## Connect a model

@@ -160,7 +160,9 @@ async function draft(r, box, button) {
     if (todo.length) {
       box.innerHTML = `<p class="mut">Drafting ${plural(todo.length, 'answer')}...</p>`;
       const profile = Object.fromEntries(PROFILE_FOR_DRAFT.filter(k => rec.profile?.[k]).map(k => [k, rec.profile[k]]));
-      const user = `MASTER RESUME:\n${JSON.stringify(rec.facts.master)}\n\nPROFILE:\n${JSON.stringify(profile)}\n\nJOB:\n${rec.facts.job.title} at ${rec.facts.job.company}\n${rec.facts.job.description.slice(0, 6000)}\n\nQUESTIONS:\n${todo.map((q, i) => `${i + 1}. ${q}`).join('\n')}`;
+      // The model never gets the contact details: no name, email, phone, location or links (as for tailoring, C11a).
+      const { name, email, phone, location, links, ...facts } = rec.facts.master;
+      const user = `MASTER RESUME:\n${JSON.stringify(facts)}\n\nPROFILE:\n${JSON.stringify(profile)}\n\nJOB:\n${rec.facts.job.title} at ${rec.facts.job.company}\n${rec.facts.job.description.slice(0, 6000)}\n\nQUESTIONS:\n${todo.map((q, i) => `${i + 1}. ${q}`).join('\n')}`;
       const r = await askModel({ system: SYSTEM(rec.bannedWords), user, max_tokens: 3000 });
       let list;
       try { list = JSON.parse(r.text.slice(r.text.indexOf('{'), r.text.lastIndexOf('}') + 1)).answers; } catch { throw new Error(`${label(r.provider)}'s reply could not be read. Click Draft answers again.`); }
