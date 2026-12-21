@@ -12,13 +12,19 @@ The recording is Vrajesh's: narrated by him, five minutes or less. The video fil
 
 ## A plan that shows the loop, the tools and the gate (drafted by Claude, Vrajesh adapts it)
 
+Set up before recording: `npm run serve` running; Chrome with the extension loaded unpacked from `proxa-extension/`;
+a terminal in the repo; the browser at `http://localhost:8080/app/#/home?e2e=1` (local test mode: synthetic Test User,
+seeded Replay model, labeled on every screen). Use the fictional sample resume, never a real one. The in-app
+fabrication switch no longer exists (removed in C12), so the failure scenes run in the terminal.
+
 | Time | Show | Where it lives |
 |---|---|---|
-| 0:00 | What Proxa is, and that it never submits | `README.md` |
-| 0:30 | Profile, master resume confirmed; a typed claim not in the upload is flagged | G2, `core/master.js` `checkMasterSource` |
-| 1:00 | Jobs: one search, filters act at once | `finder.js`, tool `search_jobs` |
-| 1:40 | Agent session: observe, decide, act, record, stop; the budget and the stop reason; the policy log of allowed and denied tool calls | `core/agent.js`, `core/policy.js` |
-| 2:30 | A draft that fails C1 (seeded fabrication in test mode) and the one repair | `core/trace.js`, failure case F22 |
-| 3:10 | The job page: approve, then change the master and show the approval voided | G3, `core/gate.js` |
-| 3:50 | Apply with autofill on a form: Fill, the report of what it filled and left, and the user's own Submit | G4, `proxa-extension/fill.js` |
-| 4:30 | Tracker; close on what was not checked | `SIGNOFF.md` |
+| 0:00 | What Proxa is; it never submits; the Test mode banner (say it is a seeded stand-in) | `README.md` |
+| 0:25 | Profile, Master resume: Paste the sample resume, Read my resume, the review screen, Confirm | G2, `core/master.js` |
+| 0:55 | Jobs: Find jobs, the ranked list, a filter acting at once | tool `search_jobs`, `finder.js` |
+| 1:25 | Create resume on one job; the Agent session's Log tab: started, overlap, asked the model, answered, check passed, ready; open the exact prompt | the loop, `core/agent.js`; tools through `core/policy.js` |
+| 2:10 | Approve on the job page; the approval as a step in the log | G3, `core/gate.js` |
+| 2:35 | Terminal: `node controlled-failure/trigger.js --mode seeded`: the injected instruction, C1 catching the invented tool, the one repair, the stop reason and the call budget | controlled failure; C1 `core/trace.js` |
+| 3:25 | Terminal: `npm run eval`: 26 deliberate failure cases, 22 caught, 4 known gaps stated | `eval/` |
+| 4:05 | Extension side panel on a job form: what Fill will enter, then Fill, the report, and that Submit stays the user's click (skip Fill if not shown live, and say so) | G4, `proxa-extension/fill.js` |
+| 4:40 | Tracker; close on one item from Not checked | `SIGNOFF.md` |
