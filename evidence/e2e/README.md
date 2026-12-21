@@ -285,3 +285,20 @@ and its Draft answers would have called it. The real app and the real unpacked e
 | File | What it shows |
 |---|---|
 | e2e-91-sidepanel-test-mode.png | C13e: the side panel's account card in test mode: the Replay model, and Draft answers off |
+
+## C18: Review 2 fixes (2026-12-21)
+
+- `review2-e2e.mjs` (`evidence/77-e2e-review2.txt`): the real app in local test mode and the real extension in Chromium.
+  The app page reaches the extension and the landing page does not (V9). The side panel lists every Profile answer Fill
+  may pick and says the site sees a filled field before Submit (V4, `e2e-92-sidepanel-will-fill.png`). On an invented
+  form, Fill sets the visible fields, leaves "authorized to work in the US without visa sponsorship" for the user (V2) and
+  does not touch a `display:none`, off-page or `aria-hidden` field (V4, `e2e-93-form-after-fill.png`); nothing is
+  submitted. Removing a role from the master sends the approved resume back to check-failed, with Approve off (V1).
+  Shims: `https://*/*` as a host permission (Chrome's prompt cannot be clicked here) and the side panel's tab query.
+- `self-update-e2e.mjs` gained a third real build, correctly signed, that fails `--selftest`
+  (`evidence/80-e2e-c18-self-update-rollback.txt`): it is put back, recorded as bad, and skipped at the next check
+  without being downloaded again (V6).
+- Found on the way, still stale: `autofill-everywhere-e2e.mjs`, `autofill-extension-e2e.mjs`, `job-panel-e2e.mjs` and
+  `tracker-e2e.mjs` sign in the way the app did before C12 and use selectors from before the Profile tab. Their manifest
+  shim was fixed (C13b removed `host_permissions`), but they do not run through; `pipeline-e2e.mjs`, `test-mode-e2e.mjs`
+  and `review2-e2e.mjs` cover the same paths on the current app.

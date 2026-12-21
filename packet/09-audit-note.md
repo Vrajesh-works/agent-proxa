@@ -63,28 +63,30 @@ reproduced V1, V2 and V3 with scripts that load the real modules.
 
 | # | Severity | Finding | Vrajesh's verdict |
 |---|---|---|---|
-| V1 | high | After a master edit, an old ready resume stays approvable and can show a bullet under the wrong employer; nothing re-runs the check | Fix |
-| V2 | high | Autofill can answer work authorization the opposite way ("authorized without sponsorship" read as the sponsorship question; any "not" in an option read as no) | Fix |
-| V3 | medium | A drafted form answer may claim tools named only in the job title and still show "Passes the truthfulness check" | Fix |
-| V4 | medium | Fill writes invisible fields (race, disability, salary, sponsorship) that the "Will fill" preview does not show | Fix |
-| V5 | medium | The signing key is used in the same CI job that runs `npx --yes postject` and tag-pinned actions; whoever can push a tag gets a signed release | Fix |
-| V6 | medium | No start test or rollback after a self-update: one bad signed release could break every install | Fix |
-| V7 | low | The extension keeps its own approval copy up to 24 hours and does not re-check it | Fix |
-| V8 | low | The unpacked build's key is public and its id is allowed on every install | Fix |
-| V9 | low | Page ops are open to anything on localhost:8080 (unpacked build) and to every proxafor.me page, including the landing page without CSP | Fix |
-| V10 | low | A Codex call that times out keeps running (only cmd.exe is killed) | Fix |
-| V11 | low | The max_tokens cap is computed and dropped | Fix |
-| V12 | low | A malformed native message crashes the host | Fix |
-| V13 | low | If the tab navigates during Fill, the data can go into the new page | Fix |
-| V14 | low | A draft the check flagged can be kept after a one-character edit | Fix |
-| V15 | low | The "never submits" tests read the source text; no test runs fill() on a page | Fix |
-| V16 | low | README status was stale (21/5, held-out eval listed as not run); corrected 2026-12-21. "Never sends" is broader than the code | Fix |
-| V17 | low | The install scripts print an undefined variable; install.sh breaks on a path with a quote | Fix |
+| V1 | high | After a master edit, an old ready resume stays approvable and can show a bullet under the wrong employer; nothing re-runs the check | Fix. Fixed, `0769d5e` |
+| V2 | high | Autofill can answer work authorization the opposite way ("authorized without sponsorship" read as the sponsorship question; any "not" in an option read as no) | Fix. Fixed, `0769d5e` |
+| V3 | medium | A drafted form answer may claim tools named only in the job title and still show "Passes the truthfulness check" | Fix. Fixed, `0769d5e` |
+| V4 | medium | Fill writes invisible fields (race, disability, salary, sponsorship) that the "Will fill" preview does not show | Fix. Fixed, `0769d5e` |
+| V5 | medium | The signing key is used in the same CI job that runs `npx --yes postject` and tag-pinned actions; whoever can push a tag gets a signed release | Fix. Fixed, `0769d5e` |
+| V6 | medium | No start test or rollback after a self-update: one bad signed release could break every install | Fix. Fixed, `0769d5e` |
+| V7 | low | The extension keeps its own approval copy up to 24 hours and does not re-check it | Fix. Partly fixed, `0769d5e` |
+| V8 | low | The unpacked build's key is public and its id is allowed on every install | Fix. Partly fixed, `0769d5e` |
+| V9 | low | Page ops are open to anything on localhost:8080 (unpacked build) and to every proxafor.me page, including the landing page without CSP | Fix. Fixed, `0769d5e` |
+| V10 | low | A Codex call that times out keeps running (only cmd.exe is killed) | Fix. Fixed, `0769d5e` |
+| V11 | low | The max_tokens cap is computed and dropped | Fix. Fixed, `0769d5e` |
+| V12 | low | A malformed native message crashes the host | Fix. Fixed, `0769d5e` |
+| V13 | low | If the tab navigates during Fill, the data can go into the new page | Fix. Fixed, `0769d5e` |
+| V14 | low | A draft the check flagged can be kept after a one-character edit | Fix. Fixed, `0769d5e` |
+| V15 | low | The "never submits" tests read the source text; no test runs fill() on a page | Fix. Fixed, `0769d5e` |
+| V16 | low | README status was stale (21/5, held-out eval listed as not run); corrected 2026-12-21. "Never sends" is broader than the code | Fix. Fixed, `0769d5e` |
+| V17 | low | The install scripts print an undefined variable; install.sh breaks on a path with a quote | Fix. Fixed, `0769d5e` |
 
 Vrajesh's prediction (section 1) named job discovery as the weakest part; the reviewer, asked about safety and
 honesty rather than coverage, found the weakest spots in autofill (V2, V4) and in approvals going stale (V1, V7).
 
-Vrajesh marked all 17 Fix. His reasons, verbatim:
+Vrajesh marked all 17 Fix. All 17 were fixed the same day, test first (C18, `0769d5e`; red `evidence/76`, `79`; green
+`81-green-review2-all.txt`, 215 of 215; E2E `77-e2e-review2.txt` and `80-e2e-c18-self-update-rollback.txt`). V7 and V8 are
+partly fixed, as `docs/CONTRACT.md` C18g and C18h say. His reasons, verbatim:
 
 > V1 – Fix: Editing the master resume should invalidate outdated approvals to prevent incorrect or misplaced experience bullets from appearing in applications.
 > 

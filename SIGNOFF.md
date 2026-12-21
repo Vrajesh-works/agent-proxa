@@ -8,7 +8,7 @@ until he writes it.
 
 | Claim | How it was checked | Kind | Evidence |
 |---|---|---|---|
-| Every contract (C1 to C17) holds on its tests | Tests written and run red before the code, then green | Fixture | `packet/05-gates.md` G0; `evidence/75-green-r41-contact.txt` (193 of 193) |
+| Every contract (C1 to C17) holds on its tests | Tests written and run red before the code, then green | Fixture | `packet/05-gates.md` G0; `evidence/81-green-review2-all.txt` (215 of 215) |
 | The loop stops on budget and state, not on the model's word | Contract tests and failure cases F19 to F22 | Fixture | `tests/core.test.js`, `evidence/37-eval-fixture-after-c14.txt` |
 | A never-list tool is refused even if allowed by mistake | Failure case F26 | Fixture | same |
 | An approval is void if the resume, master or job changed, or after 24 hours | Failure cases F23 to F25; E2E `e2e-09-voided.png` | Fixture | same, `evidence/e2e/README.md` |

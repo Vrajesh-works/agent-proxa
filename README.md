@@ -168,12 +168,14 @@ Also: [SIGNOFF.md](SIGNOFF.md) (what was and was not checked, the driver's seat,
 ## Status, 2026-12-21
 
 What ran:
-- the tests, 193 of 193;
+- the tests, 215 of 215, including Fill run on a DOM (jsdom);
 - the fixture eval: 26 cases, 22 caught, 4 known gaps missed (F11, F12, F13, F18; F17 caught since C14) (`evidence/37-eval-fixture-after-c14.txt`);
 - the held-out live eval: 11 postings through Claude Code, 11 of 11 first drafts passed C1 with no repair, weak evidence because the drafts mostly copied the master (`evidence/12-eval-live-heldout.txt`, `eval/README.md`);
 - the controlled failure, seeded and live (`controlled-failure/REVIEW.md`);
 - a demo dry run on the real job boards (`evidence/69-demo-dry-run.txt`);
-- an independent review of the finished system, 17 findings (`audit/review-2-system-2026-12-21.md`);
+- an independent review of the finished system, 17 findings (`audit/review-2-system-2026-12-21.md`), all fixed (C18), with an
+  E2E of the fixes in the real extension (`evidence/77-e2e-review2.txt`) and of a broken signed update being rolled back
+  (`evidence/80-e2e-c18-self-update-rollback.txt`);
 - a Playwright E2E run of the whole pipeline in local test mode (`evidence/28-e2e-c12.txt`);
 - autofill on a fixture form, and the real extension's handoff in Chromium (`evidence/11-autofill-e2e.txt`);
 - autofill everywhere with the real extension on an invented form (`evidence/15-e2e-c7.txt`);
