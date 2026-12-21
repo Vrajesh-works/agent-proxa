@@ -32,7 +32,7 @@ foreach ($r in $roots) {
   New-Item -Path $k -Force | Out-Null
   Set-Item -Path $k -Value $mf
 }
-Write-Host "Proxa Connector installed for extension $extId"
+Write-Host "Proxa Connector installed for the Proxa extension: $($ids.id) (unpacked) and $($ids.store) (Chrome Web Store)"
 $found = @('claude', 'codex') | Where-Object { Get-Command $_ -ErrorAction SilentlyContinue }
 if (-not $found) { Write-Host 'No model tool found. Install Claude Code or Codex CLI and sign in, then connect it in Proxa, Profile, Models.' }
 else { Write-Host "Found: $($found -join ', '). Restart Chrome if it was open." }

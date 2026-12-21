@@ -19,9 +19,9 @@ import { newSession, addStep, addChat, withSession, latest, agentList, homeQueue
 import { PROVIDERS, AVAILABLE, MODEL_NAMES, cleanPrefs, label } from './core/models.js';
 import { STAGES, stageOf, moveTo, setNotes, board, summary, toCsv, applyMarks, localDay } from './core/tracker.js';
 import { normalizeMaster, masterPrompt } from './core/master.js';
-import { checkMasterSource } from './core/trace.js';
+import { checkMasterSource, checkTailored } from './core/trace.js';
 import { renderResume, printable } from './core/render.js';
-import { makeProposal, decide, check, sha256, canonical, MAX_AGE_MS } from './core/gate.js';
+import { makeProposal, decide, check, sha256, canonical, MAX_AGE_MS, recheckJob } from './core/gate.js';
 import { resumePdf } from './core/pdf.js';
 import { handoff } from './core/handoff.js';
 import { profileFields, DECLINE } from './core/profile.js';
@@ -57,7 +57,13 @@ const getMaster = async () => (await db.kvGet('master'))?.master || null;
 const CRIT_KEYS = ['roles', 'exclude', 'skipCompanies', 'hours', 'maxYears', 'usOnly', 'skipDefense', 'boards'];
 const getCriteria = async () => ({ ...FILTER_DEFAULTS, ...Object.fromEntries(CRIT_KEYS.map(k => [k, FIND[k]])), minSkills: 2, ...(await db.kvGet('criteria', {})) });
 // C6c: a new decision on a job, or a new master, removes handoffs the extension holds. No extension, nothing to remove.
-const unstage = p => (conn.extension ? bridge.call('unstage', p, 5000).catch(() => {}) : Promise.resolve());
+// C18g: sent even before the extension is detected, so a void never waits on detection.
+const unstage = p => bridge.call('unstage', p, conn.extension ? 5000 : 1500).catch(() => {});
+// C18a: after the master changes, every resume written from the old one is checked again against the new one.
+async function recheckAll(m) {
+  const words = (await db.getSettings()).bannedWords;
+  for (const j of await db.jobsAll()) { const n = recheckJob(j, m, words); if (n !== j && (n.status !== j.status || n.problems.length !== (j.problems || []).length)) await db.jobPut(n); }
+}
 // C8c: the extension scores job pages against the confirmed master, so it gets a fresh copy whenever the master, the
 // criteria or the banned words change, and drops it on sign out and Delete all data.
 const forgetExt = () => (conn.extension ? bridge.call('forget', {}, 5000).catch(() => {}) : Promise.resolve());
@@ -483,6 +489,11 @@ async function agentSession(id) {
     try {
       const fresh = await db.jobGet(id), m = await getMaster();
       if (kind === 'approve' && (fresh.tailored && m ? renderResume(m, fresh.tailored) : '') !== html) { toast('The resume changed while you were reading. Review it again.', 'err'); return agentSession(id); }
+      // C18a: the truthfulness check runs again at the click, against the master as it is now.
+      if (kind === 'approve' && !checkTailored(fresh.tailored, m, { bannedWords: (await db.getSettings()).bannedWords }).ok) {
+        await db.jobPut(recheckJob(fresh, m, (await db.getSettings()).bannedWords)); counts();
+        toast('This resume no longer passes the truthfulness check against your master resume. Create it again.', 'err'); return agentSession(id);
+      }
       // The proposal hashes the HTML this page showed, so the approval is of exactly what was seen.
       let p;
       try { p = await makeProposal({ job: fresh, master: m, html }); }
@@ -602,7 +613,8 @@ async function inbox() {
   const open = () => location.replace(sessionHref(id));
   if (old && old.description === j.description && old.tailored) { toast('You already have this job. Here is its session.'); return open(); }
   const f = fit(j, master, await getCriteria());
-  await db.jobPut({ ...(old || {}), id, company: j.company, title: j.title, location: j.location || '', url: safeUrl(j.url), description: j.description, posted: j.posted || 0,
+  if (old?.decision) await unstage({ jobId: id });   // C18g: a new posting or resume voids the old approval
+  await db.jobPut({ ...(old || {}), decision: null, id, company: j.company, title: j.title, location: j.location || '', url: safeUrl(j.url), description: j.description, posted: j.posted || 0,
     source: 'page', from: j.from, status: 'new', reason: f.reason || '', tailored: null, raw: '', problems: [], matched: f.matched, repaired: null, added: Date.now() });
   counts();
   if (f.reason) { toast(`Saved. Your search would skip it: ${f.reason}`); return open(); }
@@ -697,7 +709,7 @@ function masterEditor(draft) {
         const m = fromEditable(ed), old = await db.kvGet('master'), hash = await sha256(canonical(m));
         await db.kvSet('master', { master: m, text: draft.text, fileName: draft.fileName, confirmedAt: Date.now(), hash });
         await db.kvSet('draft', null);
-        if (old?.hash !== hash) await unstage({ all: true });
+        if (old?.hash !== hash) { await unstage({ all: true }); await recheckAll(m); }
         syncExt();
         toast(old && old.hash !== hash ? 'Master confirmed. Approvals made with the old master no longer count.' : 'Master confirmed');
         master();

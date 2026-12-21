@@ -133,7 +133,7 @@ test('C17b an update downloads the signed program from its own release, checks i
   try {
     const bytes = Buffer.from('new program 0.9.0');
     const fetch = fakeFetch({ [`${BASE}/latest/download/latest.json`]: signed('0.9.0', bytes), [`${BASE}/download/connector-v0.9.0/ProxaConnector.exe`]: bytes });
-    const r = await host.runUpdate({ dir, current: '0.8.0', key: KEY, base: BASE, fetch, now: NOW });
+    const r = await host.runUpdate({ dir, current: '0.8.0', key: KEY, base: BASE, fetch, now: NOW, trial: () => true });
     assert.equal(r.result, 'updated');
     assert.equal(r.version, '0.9.0');
     assert.deepEqual(fetch.calls, [`${BASE}/latest/download/latest.json`, `${BASE}/download/connector-v0.9.0/ProxaConnector.exe`]);
@@ -150,7 +150,7 @@ test('C17b a program whose SHA-256 does not match the signed one is never instal
   const dir = installDir();
   try {
     const fetch = fakeFetch({ [`${BASE}/latest/download/latest.json`]: signed('0.9.0', Buffer.from('the signed program')), [`${BASE}/download/connector-v0.9.0/ProxaConnector.exe`]: Buffer.from('a swapped program') });
-    const r = await host.runUpdate({ dir, current: '0.8.0', key: KEY, base: BASE, fetch, now: NOW });
+    const r = await host.runUpdate({ dir, current: '0.8.0', key: KEY, base: BASE, fetch, now: NOW, trial: () => true });
     assert.equal(r.result, 'refused');
     assert.match(r.reason, /SHA-256/);
     assert.equal(exeOf(dir), 'old program');
@@ -163,7 +163,7 @@ test('C17b a wrong signature is refused before anything is downloaded', async ()
   try {
     const bytes = Buffer.from('new program');
     const fetch = fakeFetch({ [`${BASE}/latest/download/latest.json`]: signed('0.9.0', bytes, other.privateKey), [`${BASE}/download/connector-v0.9.0/ProxaConnector.exe`]: bytes });
-    const r = await host.runUpdate({ dir, current: '0.8.0', key: KEY, base: BASE, fetch, now: NOW });
+    const r = await host.runUpdate({ dir, current: '0.8.0', key: KEY, base: BASE, fetch, now: NOW, trial: () => true });
     assert.equal(r.result, 'refused');
     assert.equal(fetch.calls.length, 1);
     assert.equal(exeOf(dir), 'old program');
@@ -180,7 +180,7 @@ test('C17b already current, no release file, or no network: nothing changes and 
     const dir = installDir();
     try {
       const fetch = fakeFetch(files);
-      const r = await host.runUpdate({ dir, current: '0.8.0', key: KEY, base: BASE, fetch, now: NOW });
+      const r = await host.runUpdate({ dir, current: '0.8.0', key: KEY, base: BASE, fetch, now: NOW, trial: () => true });
       assert.equal(r.result, result, name);
       assert.equal(fetch.calls.length, 1, name);
       assert.equal(exeOf(dir), 'old program', name);
@@ -197,7 +197,7 @@ test('C17b a failed swap puts the old program back', async () => {
     const fetch = fakeFetch({ [`${BASE}/latest/download/latest.json`]: signed('0.9.0', bytes), [`${BASE}/download/connector-v0.9.0/ProxaConnector.exe`]: bytes });
     let n = 0;
     const rename = (a, b) => { if (++n === 2) throw new Error('EPERM'); return host._fs.renameSync(a, b); };
-    const r = await host.runUpdate({ dir, current: '0.8.0', key: KEY, base: BASE, fetch, now: NOW, rename });
+    const r = await host.runUpdate({ dir, current: '0.8.0', key: KEY, base: BASE, fetch, now: NOW, rename, trial: () => true });
     assert.equal(r.result, 'failed');
     assert.equal(exeOf(dir), 'old program');
     assert.equal(existsSync(join(dir, 'proxa-connector.exe.new')), false);
@@ -211,12 +211,12 @@ test('C17b one update at a time: a fresh lock stops a second one, a lock older t
     const files = { [`${BASE}/latest/download/latest.json`]: signed('0.9.0', bytes), [`${BASE}/download/connector-v0.9.0/ProxaConnector.exe`]: bytes };
     writeFileSync(join(dir, 'update.lock'), '');
     let fetch = fakeFetch(files);
-    assert.equal((await host.runUpdate({ dir, current: '0.8.0', key: KEY, base: BASE, fetch, now: Date.now() })).result, 'busy');
+    assert.equal((await host.runUpdate({ dir, current: '0.8.0', key: KEY, base: BASE, fetch, now: Date.now(), trial: () => true })).result, 'busy');
     assert.equal(fetch.calls.length, 0);
     const old = new Date(Date.now() - 11 * 60e3);
     utimesSync(join(dir, 'update.lock'), old, old);
     fetch = fakeFetch(files);
-    assert.equal((await host.runUpdate({ dir, current: '0.8.0', key: KEY, base: BASE, fetch, now: Date.now() })).result, 'updated');
+    assert.equal((await host.runUpdate({ dir, current: '0.8.0', key: KEY, base: BASE, fetch, now: Date.now(), trial: () => true })).result, 'updated');
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -236,6 +236,7 @@ test('C17c the release workflow signs the program and attaches latest.json; the 
   try {
     const exe = join(dir, 'ProxaConnector.exe');
     writeFileSync(exe, 'program');
+    writeFileSync(`${exe}.sha256`, `${createHash('sha256').update('program').digest('hex')}  ProxaConnector.exe\n`);   // as the build writes it (C18e)
     const env = { ...process.env, CONNECTOR_SIGNING_KEY: privateKey.export({ type: 'pkcs8', format: 'pem' }), GITHUB_REF_NAME: `connector-v${host.VERSION}` };
     const r = spawnSync(process.execPath, [join(ROOT, 'scripts/sign-connector.mjs'), exe, join(dir, 'latest.json')], { env, encoding: 'utf8' });
     assert.notEqual(r.status, 0, 'a test key is not the Proxa release key');

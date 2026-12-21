@@ -2,14 +2,14 @@
 // Proxa Connector: Chrome native messaging host that runs the user's own, unmodified model command line tools:
 // Claude Code or Codex CLI (ChatGPT) (C13a; Gemini CLI is refused for now, see SOON). Proxa never sees or stores a
 // credential; each tool signs in through its own flow, which Proxa starts and shows (C16a).
-const { spawn, execFileSync } = require('child_process');
+const { spawn, spawnSync, execFileSync } = require('child_process');
 const crypto = require('crypto');
 const { EventEmitter } = require('events');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const VERSION = '0.8.1';
+const VERSION = '0.8.2';
 // Each call gets its own private folder (mkdtemp, owner-only) as its working folder, removed afterwards.
 const LOG = path.join(os.homedir(), '.proxa-connector.log');
 const log = m => { try { fs.appendFileSync(LOG, `${new Date().toISOString()} ${m}\n`); } catch {} };
@@ -52,6 +52,9 @@ function quoteWin(a) {
   return a === '' || /[\s&|<>^()%!,;=]/.test(a) ? `"${a}"` : a;
 }
 
+// C18k (review V11): no reply longer than this reaches the extension.
+const MAX_REPLY = 200000;
+const capped = text => { if (text.length > MAX_REPLY) throw new Error(`The model's reply was longer than ${MAX_REPLY.toLocaleString('en-US')} characters, so Proxa did not use it.`); return text; };
 function run(bin, args, input, timeoutMs = 300000, cwd = os.tmpdir()) {
   return new Promise((resolve, reject) => {
     const cmd = WIN && /\.cmd$/i.test(bin);
@@ -59,7 +62,8 @@ function run(bin, args, input, timeoutMs = 300000, cwd = os.tmpdir()) {
       ? spawn([bin, ...args].map(quoteWin).join(' '), { cwd, windowsHide: true, shell: true, env: { ...process.env, NO_COLOR: '1' } })
       : spawn(bin, args, { cwd, windowsHide: true, env: { ...process.env, NO_COLOR: '1' } });
     let out = '', err = '';
-    const t = setTimeout(() => { p.kill(); reject(new Error(`${path.basename(bin)} timed out`)); }, timeoutMs);
+    // C18j (review V10): a .cmd tool runs under cmd.exe, so the whole tree is stopped, not only cmd.exe.
+    const t = setTimeout(() => { killTree(p); reject(new Error(`${path.basename(bin)} timed out`)); }, timeoutMs);
     p.stdout.on('data', d => (out += d));
     p.stderr.on('data', d => (err += d));
     p.on('error', e => { clearTimeout(t); reject(e); });
@@ -259,11 +263,11 @@ const ops = {
         let j;
         try { j = JSON.parse(r.out); } catch { throw new Error(tail(r.err || r.out) || 'Claude Code returned no output'); }
         if (j.is_error) { const msg = String(j.result || j.api_error_status || 'Claude Code error'); throw notSignedIn(provider, msg) || new Error(msg.slice(0, 400)); }
-        return { text: j.result || '', usage: { input: j.usage?.input_tokens, output: j.usage?.output_tokens }, ms: j.duration_ms };
+        return { text: capped(j.result || ''), usage: { input: j.usage?.input_tokens, output: j.usage?.output_tokens }, ms: j.duration_ms };
       }
       const text = provider === 'codex' ? (fs.existsSync(outFile) ? fs.readFileSync(outFile, 'utf8') : '') : r.out;
       if (r.code !== 0 || !text.trim()) { const msg = tail(r.err || r.out) || `${NAMES[provider]} returned no output`; throw notSignedIn(provider, msg) || new Error(msg); }
-      return { text: text.trim() };
+      return { text: capped(text.trim()) };
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   },
 };
@@ -274,6 +278,7 @@ const EXTENSION_IDS = ['hnlbigccpgofefkmdloohacoeoadjnck', 'dkpfkjfckbebjflkdfmo
 const HOST_NAME = 'com.proxa.connector';
 const BROWSERS = ['Google\\Chrome', 'Microsoft\\Edge', 'BraveSoftware\\Brave-Browser', 'Chromium'];
 function modeOf(args, sea) {
+  if (args.length === 1 && args[0] === '--selftest') return 'selftest';   // C18f: an update must start before it stays
   if (args.some(a => String(a).startsWith('chrome-extension://')) || !sea) return 'host';
   if (args.length === 0 || (args.length === 1 && args[0] === '--install')) return 'install';
   if (args.length === 1 && args[0] === '--uninstall') return 'uninstall';
@@ -366,13 +371,16 @@ function checkRelease(rel, { current = VERSION, key = UPDATE_KEY } = {}) {
   return newer(rel.version, current) ? { version: rel.version, sha256: rel.sha256 } : null;
 }
 const updateFile = dir => path.join(dir, 'update.json');
+const readUpdate = dir => { try { return JSON.parse(fs.readFileSync(updateFile(dir), 'utf8')) || {}; } catch { return {}; } };
 function updateDue(dir, now = Date.now()) {
   let at = NaN;
   try { at = Date.parse(JSON.parse(fs.readFileSync(updateFile(dir), 'utf8')).checked); } catch { /* never checked */ }
   return !Number.isFinite(at) || at > now || now - at >= CHECK_EVERY_MS;
 }
-function markChecked(dir, now, result) {
-  try { fs.writeFileSync(updateFile(dir), JSON.stringify({ checked: new Date(now).toISOString(), result })); } catch (e) { log(`update record failed: ${e.message}`); }
+// The versions that failed their self-test (C18f) are kept, so a broken release is never installed twice.
+function markChecked(dir, now, result, bad = readUpdate(dir).bad) {
+  const rec = { checked: new Date(now).toISOString(), result, ...(Array.isArray(bad) && bad.length ? { bad: bad.slice(-20) } : {}) };
+  try { fs.writeFileSync(updateFile(dir), JSON.stringify(rec)); } catch (e) { log(`update record failed: ${e.message}`); }
 }
 // The host starts a hidden copy of itself to check, so a check never delays or fails a request.
 function maybeStartUpdate({ execPath = process.execPath, now = Date.now(), spawnImpl = spawn, dirOf = installedDir } = {}) {
@@ -393,9 +401,12 @@ function syncManifest(dir) {
     let cur = null;
     try { cur = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* missing or unreadable: write it */ }
     const want = { ...manifest, path: path.join(dir, EXE_NAME) };
-    if (cur && JSON.stringify(cur.allowed_origins) === JSON.stringify(want.allowed_origins)) return false;
-    fs.writeFileSync(file, JSON.stringify(cur ? { ...cur, allowed_origins: want.allowed_origins } : want, null, 2));
-    log(`manifest: allowed ${want.allowed_origins.length} extension ids`);
+    // C18h (review V8): the store id is added when missing; the development id is never put back once it is gone.
+    const store = `chrome-extension://${EXTENSION_IDS[1]}/`, have = Array.isArray(cur?.allowed_origins) ? cur.allowed_origins : null;
+    const origins = have ? (have.includes(store) ? have : [...have, store]) : want.allowed_origins;
+    if (cur && JSON.stringify(have) === JSON.stringify(origins)) return false;
+    fs.writeFileSync(file, JSON.stringify(cur ? { ...cur, allowed_origins: origins } : want, null, 2));
+    log(`manifest: allowed ${origins.length} extension ids`);
     return true;
   } catch (e) { log(`manifest sync failed: ${e.message}`); return false; }
 }
@@ -411,8 +422,12 @@ async function fetchBytes(fetchImpl, url, max, ms) {
   return buf;
 }
 // PROXA_UPDATE_BASE exists for the end-to-end test's local release; the signature check is the same either way.
+// C18f (review V6): the new program must answer --selftest with its version, within 15 seconds, before it stays.
+function selftest(exe, version) {
+  try { const r = spawnSync(exe, ['--selftest'], { encoding: 'utf8', timeout: 15e3, windowsHide: true }); return r.status === 0 && String(r.stdout).includes(version); } catch { return false; }
+}
 async function runUpdate({ dir, current = VERSION, key = UPDATE_KEY, base = process.env.PROXA_UPDATE_BASE || RELEASES,
-  fetch: fetchImpl = globalThis.fetch, now = Date.now(), rename = fs.renameSync } = {}) {
+  fetch: fetchImpl = globalThis.fetch, now = Date.now(), rename = fs.renameSync, trial = selftest } = {}) {
   const lock = path.join(dir, 'update.lock');
   try { fs.writeFileSync(lock, String(process.pid), { flag: 'wx' }); } catch {
     try {
@@ -429,6 +444,7 @@ async function runUpdate({ dir, current = VERSION, key = UPDATE_KEY, base = proc
     let want;
     try { want = checkRelease(rel, { current, key }); } catch (e) { return (out = { result: 'refused', reason: e.message }); }
     if (!want) return (out = { result: 'current', version: current });
+    if ((readUpdate(dir).bad || []).includes(want.version)) return (out = { result: 'skipped', version: want.version, reason: 'it failed its self-test before' });
     const bytes = await fetchBytes(fetchImpl, `${base}/download/connector-v${want.version}/ProxaConnector.exe`, MAX_PROGRAM, 5 * 60e3);
     if (crypto.createHash('sha256').update(bytes).digest('hex') !== want.sha256) return (out = { result: 'refused', reason: 'The downloaded program does not have the signed SHA-256' });
     fs.writeFileSync(fresh, bytes);
@@ -436,18 +452,23 @@ async function runUpdate({ dir, current = VERSION, key = UPDATE_KEY, base = proc
     if (fs.existsSync(aside)) { try { fs.rmSync(aside, { force: true }); } catch { rename(aside, `${aside}-${now}`); } }
     rename(exe, aside);
     try { rename(fresh, exe); } catch (e) { rename(aside, exe); throw e; }
+    if (!trial(exe, want.version)) {
+      fs.rmSync(exe, { force: true }); rename(aside, exe);
+      return (out = { result: 'rolled-back', version: want.version, bad: true, reason: 'the new program did not pass its self-test' });
+    }
     return (out = { result: 'updated', version: want.version });
   } catch (e) {
     return (out = { result: 'failed', reason: e.message });
   } finally {
     try { fs.rmSync(fresh, { force: true }); } catch { /* nothing to remove */ }
-    markChecked(dir, now, out.result === 'updated' ? `updated ${out.version}` : out.result);
+    const bad = readUpdate(dir).bad || [];
+    markChecked(dir, now, out.result === 'updated' ? `updated ${out.version}` : out.result, out.bad ? [...bad, out.version] : bad);
     log(`update ${current}: ${out.result}${out.version && out.result === 'updated' ? ` to ${out.version}` : ''}${out.reason ? ` (${out.reason})` : ''}`);
     try { fs.rmSync(lock, { force: true }); } catch { /* gone */ }
   }
 }
 
-module.exports = { VERSION, RELEASES, UPDATE_KEY, installedDir, newer, releaseMessage, checkRelease, updateDue, markChecked,
+module.exports = { VERSION, MAX_REPLY, RELEASES, UPDATE_KEY, installedDir, newer, releaseMessage, checkRelease, updateDue, markChecked,
   maybeStartUpdate, cleanupOld, syncManifest, runUpdate, _fs: fs,
   MODELS, CODEX_OFF, argsFor, promptFor, pickBin, quoteWin, ops, EXTENSION_IDS, modeOf, setupPlan,
   signinArgs, safeLink, cleanCode, readPrompt, lastWords, signinEvents };
@@ -468,8 +489,11 @@ function serve() {
     while (buf.length >= 4) {
       const n = buf.readUInt32LE(0);
       if (buf.length < 4 + n) break;
-      const msg = JSON.parse(buf.subarray(4, 4 + n).toString('utf8'));
+      let msg = null;
+      try { msg = JSON.parse(buf.subarray(4, 4 + n).toString('utf8')); } catch { /* answered below */ }
       buf = buf.subarray(4 + n);
+      // C18l (review V12): a frame that is not a JSON object is answered with an error; the host keeps running.
+      if (!msg || typeof msg !== 'object' || Array.isArray(msg)) { send({ ok: false, error: 'Bad message' }); continue; }
       busy++;
       const op = ops[msg?.op];
       (op ? op(msg.payload || {}) : Promise.reject(new Error('Unknown op')))
@@ -492,6 +516,8 @@ if (require.main === module || isSea()) {
   } else if (mode === 'update') {
     const dir = installedDir(process.execPath);
     (dir ? runUpdate({ dir }) : Promise.resolve()).catch(e => log(`update error: ${e.message}`)).finally(() => process.exit(0));
+  } else if (mode === 'selftest') {
+    say(`proxa-connector ${VERSION}`); process.exit(0);
   } else if (mode === 'help') {
     say(`Proxa Connector ${VERSION}\nOpen it with no arguments (double-click) to install it for this Windows user; run it with --uninstall to remove it.\nOnce installed it keeps itself up to date.`);
   } else (mode === 'install' ? install() : uninstall())

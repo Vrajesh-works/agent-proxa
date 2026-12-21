@@ -1,7 +1,7 @@
 // Proxa side panel: the job on this tab (C8), autofill (C6c, C7), and the account and models of the Proxa app (C13c). fill.js and job.js are
 // loaded before this module, for their pure parts (proxaSameForm, proxaSameCompany, proxaQuestionKey, proxaReadJob);
 // they are injected into the tab only on a click.
-import { checkAnswer } from './core/trace.js';
+import { checkAnswer, flaggedLeft } from './core/trace.js';
 import { fit } from './core/match.js';
 import { PROVIDERS, cleanPrefs, askWith, label } from './core/models.js';
 
@@ -58,12 +58,16 @@ async function renderFills() {
   // What Fill will put in the form is shown before the click: the contact values, the history, the kept answers, and
   // the exact PDF behind View resume.
   const values = r => ['fullName', 'email', 'phone', 'location', 'linkedin', 'github', 'website'].map(k => r.fields?.[k]).filter(Boolean).join(' · ');
+  // C18d (review V4): every Profile answer Fill may pick or type is shown here too, not only the contact details.
+  const said = v => ({ yes: 'Yes', no: 'No', decline: 'Prefer not to say' })[String(v).toLowerCase()] || v;
+  const answers = r => PROFILE_SHOWN.filter(([k]) => r.profile?.[k]).map(([k, t]) => `${t}: ${said(r.profile[k])}`).join(' · ');
   const history = r => [plural(r.profile?.experience?.length || 0, 'role'), plural(r.profile?.education?.length || 0, 'school')].join(', ');
   $('fl').innerHTML = list.map((r, i) => `<div class="job"><b>${esc(r.title)}</b><span class="mut">${esc(r.company)} · Approval valid until ${esc(until(r.validUntil))}</span>
     <span class="mut">Will fill: ${esc(values(r))} · ${esc(history(r))} · <span data-kept="${i}">${esc(plural(Object.keys(r.answers || {}).length, 'kept answer'))}</span></span>
+    ${answers(r) ? `<span class="mut">Profile answers it may pick: ${esc(answers(r))}</span>` : ''}
     <div class="row"><button data-fill="${i}">Fill this tab</button><button class="sec" data-draft="${i}">Draft answers</button>${r.formUrl ? `<button class="sec" data-open="${i}">Open form</button>` : ''}<button class="sec" data-view="${i}">View resume</button></div>
     <div class="drafts" id="dr-${i}" aria-live="polite"></div></div>`).join('')
-    + '<p class="mut">Fill sets your contact details, work history, education and Profile answers, picks the matching option in questions it recognizes, and attaches the approved resume. It fills only empty fields and never ticks a checkbox. Draft answers writes the open questions on the page from your master resume; you read and keep each one. Proxa never submits: check every field, then submit the form yourself.</p>'
+    + '<p class="mut">Fill sets your contact details, work history, education and Profile answers, picks the matching option in questions it recognizes, and attaches the approved resume. It fills only empty fields you can see and never ticks a checkbox; questions that ask about work authorization and sponsorship together are left for you. The site can see a field as soon as it is filled, before you press Submit. Draft answers writes the open questions on the page from your master resume; you read and keep each one. Proxa never submits: check every field, then submit the form yourself.</p>'
     + '<button class="sec" id="fill-clear">Clear all</button>';
   document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => chrome.tabs.create({ url: list[b.dataset.open].formUrl }));
   document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => {
@@ -97,7 +101,7 @@ async function target(r) {
     const origin = new URL(tab.url).origin;
     if (rec.origin !== origin) throw Object.assign(new Error('Confirm the site first.'), { confirm: origin });
   }
-  return { rec, run, host: new URL(tab.url).host };
+  return { rec, run, host: new URL(tab.url).host, origin: new URL(tab.url).origin };
 }
 function askOrigin(r, origin, retry) {
   const host = new URL(origin).host;
@@ -115,8 +119,10 @@ function askOrigin(r, origin, retry) {
 // C7e: what was filled, what was left (by label), click-only pickers, and the required fields still empty.
 const items = (xs, max = 25) => `<ul class="rep">${xs.slice(0, max).map(x => `<li>${esc(x)}</li>`).join('')}${xs.length > max ? `<li class="mut">and ${xs.length - max} more</li>` : ''}</ul>`;
 async function fillTab(r) {
-  const { rec, run, host } = await target(r);
-  const out = (await run(x => globalThis.proxaFill(x), [rec])) || { filled: [], left: [], widgets: [], required: 0 };
+  const { rec, run, host, origin } = await target(r);
+  // C18m (review V13): Fill gets the origin that was checked and fills nothing if the tab has moved since.
+  const out = (await run((x, o) => globalThis.proxaFill(x, o), [rec, origin])) || { filled: [], left: [], widgets: [], required: 0 };
+  if (out.moved) throw new Error('The tab moved to another site before Fill ran, so nothing was filled. Open the form again, then click Fill.');
   const fields = out.filled.filter(f => f.key !== 'resume'), attached = out.filled.some(f => f.key === 'resume');
   say(`<p><b>${fields.length ? `Filled ${plural(fields.length, 'field')}` : 'Filled no fields'}</b>${attached ? ` and attached <b>${esc(rec.pdf.name)}</b>` : '. No empty resume upload was found'}.</p>`
     + (fields.length ? `<details><summary>What Proxa filled</summary>${items(fields.map(f => f.label))}</details>` : '')
@@ -146,6 +152,8 @@ No dashes of any kind: use commas or periods.${banned ? ` Never use these words:
 Each answer is 2 to 4 plain sentences, under 110 words. If a question cannot be answered truthfully from these facts, give an empty string for it.
 Reply with JSON only, no prose: {"answers": ["...", "..."]}, one string per question, in the order given.`;
 const PROFILE_FOR_DRAFT = ['authorized', 'sponsorship', 'relocate', 'availableDate', 'salary'];
+const PROFILE_SHOWN = [['authorized', 'Work authorization'], ['sponsorship', 'Sponsorship'], ['relocate', 'Relocation'], ['availableDate', 'Start date'],
+  ['salary', 'Salary'], ['degree', 'Degree'], ['gender', 'Gender'], ['hispanic', 'Hispanic or Latino'], ['race', 'Race'], ['veteran', 'Veteran'], ['disability', 'Disability']];
 
 async function draft(r, box, button) {
   button.disabled = true;
@@ -175,8 +183,8 @@ async function draft(r, box, button) {
 
 function showDrafts(rec, questions, drafted, box) {
   const key = q => globalThis.proxaQuestionKey(q), kept = rec.answers || {};
-  const extra = [rec.facts.job.company, rec.facts.job.title, ...PROFILE_FOR_DRAFT.map(k => rec.profile?.[k])].filter(Boolean).join('\n');
-  const check = t => checkAnswer(t, rec.facts.master, { extra, bannedWords: rec.bannedWords });
+  // C18c (review V3): the answer may name the job's company and title, but their words are not facts it may claim.
+  const check = t => checkAnswer(t, rec.facts.master, { names: [rec.facts.job.company, rec.facts.job.title], bannedWords: rec.bannedWords });
   box.innerHTML = questions.map((q, i) => `<div class="draft"><label for="da-${rec.jobId}-${i}">${esc(q)}</label>
     <textarea id="da-${rec.jobId}-${i}" rows="4" spellcheck="true"></textarea><p class="chk" role="status"></p>
     <label class="keep"><input type="checkbox"> Keep this answer</label></div>`).join('')
@@ -185,14 +193,16 @@ function showDrafts(rec, questions, drafted, box) {
     const q = questions[i], k = key(q), ta = el.querySelector('textarea'), status = el.querySelector('.chk'), keep = el.querySelector('input');
     const wasKept = typeof kept[k] === 'string';
     const original = wasKept ? kept[k] : drafted[k] || '';
-    const failed = !wasKept && !!original && !check(original).ok;   // a model draft that fails cannot be kept as written
+    const flagged = !wasKept && original ? check(original).problems : [];
+    const failed = flagged.length > 0;   // a model draft that fails cannot be kept as written
     ta.value = original; keep.checked = wasKept;
     const update = () => {
-      const v = ta.value.trim(), edited = v !== original.trim(), c = v ? check(v) : null;
+      // C18n (review V14): a flagged draft stays blocked while it still holds any term or number that was flagged.
+      const v = ta.value.trim(), left = failed ? flaggedLeft(flagged, v) : [], edited = v !== original.trim() && !left.length, c = v ? check(v) : null;
       if (!v) status.innerHTML = original ? '<span class="mut">Nothing to fill. Write an answer, or leave this question for the form.</span>'
         : '<span class="mut">The model found nothing in your master that answers this truthfully. Write your own answer, or leave it.</span>';
       else if (c.ok) status.innerHTML = `<span class="ok">${edited || wasKept ? 'Your text passes' : 'Passes'} the truthfulness check</span>`;
-      else if (!edited && failed) status.innerHTML = `<span class="bad">Flagged: ${esc(problems(c))}. Edit it before you keep it.</span>`;
+      else if (!edited && failed) status.innerHTML = `<span class="bad">Flagged: ${esc(problems(c))}. ${left.length && v !== original.trim() ? `Still holds ${esc(left.join(', '))}: remove ${left.length > 1 ? 'them' : 'it'} before you keep it.` : 'Edit it before you keep it.'}</span>`;
       else status.innerHTML = `<span class="warn">Your text has ${esc(problems(c))}. You may keep it; it is your own.</span>`;
       keep.disabled = !v || (!edited && failed);
       if (keep.disabled && keep.checked) { keep.checked = false; save(); }

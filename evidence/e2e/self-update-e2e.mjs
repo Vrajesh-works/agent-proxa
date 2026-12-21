@@ -59,7 +59,17 @@ for (const v of [CUR, NEXT]) {
   execFileSync(process.execPath, [join(ROOT, 'scripts/build-connector.mjs'), '--main', main, '--out', out], { stdio: 'ignore', timeout: 300000 });
   programs[v] = out;
 }
-log(`built test programs ${Object.keys(programs).join(' and ')}`);
+// C18f: a third program, correctly signed, that fails its own self-test (a broken release).
+{
+  const main = join(WORK, 'host-broken.js'), out = join(WORK, 'ProxaConnector-broken.exe');
+  const broken = src.replace(`const VERSION = '${CUR}';`, `const VERSION = '${LATER}';`).replace(`const UPDATE_KEY = '${host.UPDATE_KEY}';`, `const UPDATE_KEY = '${testKey}';`)
+    .replace('say(`proxa-connector ${VERSION}`); process.exit(0);', 'process.exit(3);');
+  if (!broken.includes('process.exit(3);')) throw new Error('host.js self-test changed shape');
+  writeFileSync(main, broken);
+  execFileSync(process.execPath, [join(ROOT, 'scripts/build-connector.mjs'), '--main', main, '--out', out], { stdio: 'ignore', timeout: 300000 });
+  programs.broken = out;
+}
+log(`built test programs ${Object.keys(programs).join(', ')}`);
 const release = (version, file, key = test.privateKey) => {
   const sha256 = sha(file);
   return { version, sha256, sig: sign('sha384', Buffer.from(host.releaseMessage(version, sha256)), key).toString('base64') };
@@ -149,6 +159,24 @@ try {
   const logLines = readFileSync(join(process.env.USERPROFILE, '.proxa-connector.log'), 'utf8').trim().split('\n').filter(l => / update /.test(l)).slice(-2);
   log('connector log:\n' + logLines.map(l => `  | ${redact(l)}`).join('\n'));
   expect('each outcome is one line in the connector log', logLines.join('\n').includes(`update ${CUR}: updated to ${NEXT}`) && logLines.join('\n').includes(`update ${NEXT}: refused (The release signature is not valid)`), logLines);
+
+  // ---- C18f: a correctly signed release that does not start is put back, and never tried again ----
+  latest = release(LATER, programs.broken); assets[`/releases/download/connector-v${LATER}/ProxaConnector.exe`] = programs.broken;
+  const n2 = hits.length;
+  writeFileSync(join(DIR, 'update.json'), JSON.stringify({ checked: new Date(Date.now() - 7 * 3600e3).toISOString(), result: 'current' })); // shim 4
+  await status();
+  const rolled = await until('rolled back', () => record()?.result === 'rolled-back', 60000);
+  expect(`a signed ${LATER} that fails its self-test is rolled back`, !!rolled, record());
+  expect(`the installed program is ${NEXT} again, and ${LATER} is recorded as bad`, sha(INSTALLED) === before && (record()?.bad || []).includes(LATER), { bad: record()?.bad, files: readdirSync(DIR) });
+  const st4 = await status();
+  expect(`the connector still answers as ${NEXT}`, st4?.ok && st4.data.connector === NEXT, st4?.data?.connector);
+  const r0 = record();
+  writeFileSync(join(DIR, 'update.json'), JSON.stringify({ ...r0, checked: new Date(Date.now() - 7 * 3600e3).toISOString() })); // shim 4
+  const n3 = hits.length;
+  await status();
+  const skipped = await until('skipped', () => record()?.result === 'skipped', 30000);
+  expect(`the next check skips ${LATER} without downloading it`, !!skipped && hits.slice(n3).join(' ') === '/releases/latest/download/latest.json', { record: record(), hits: hits.slice(n3) });
+  expect('the broken program was downloaded exactly once', hits.slice(n2).filter(h => h.includes(`connector-v${LATER}`)).length === 1, hits.slice(n2));
 
   const errs = [];
   app.on('pageerror', e => errs.push(e.message));

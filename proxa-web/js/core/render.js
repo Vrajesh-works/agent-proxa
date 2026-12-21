@@ -5,7 +5,9 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const ul = bs => bs.length ? `<ul>${bs.map(b => `<li>${esc(b.text)}</li>`).join('')}</ul>` : '';
 
 export function renderResume(master, t) {
-  const pick = (kind, list) => (t[kind] || []).map(e => [list.find(m => m.id === e.id), e.bullets || []]).filter(([m]) => m);
+  // C18a: a bullet is shown only under the master entry it came from (its src is one of that entry's bullets).
+  const pick = (kind, list) => (t[kind] || []).map(e => { const m = list.find(x => x.id === e.id);
+    return [m, (e.bullets || []).filter(b => (m?.bullets || []).some(x => x.id === b?.src))]; }).filter(([m]) => m);
   const contact = [master.email, master.phone, master.location, master.links].filter(Boolean).map(esc).join(' | ');
   const exp = pick('experience', master.experience || []).map(([m, bs]) =>
     `<h3>${esc(m.title)}, ${esc(m.company)}<span class="r">${esc(m.dates)}${m.location ? ' | ' + esc(m.location) : ''}</span></h3>${ul(bs)}`).join('');

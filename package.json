@@ -12,5 +12,9 @@
     "eval": "node scripts/eval.js --mode fixture",
     "eval:live": "node scripts/eval.js --mode live --split heldout"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "devDependencies": {
+    "jsdom": "31.3.0",
+    "postject": "1.0.0-alpha.6"
+  }
 }

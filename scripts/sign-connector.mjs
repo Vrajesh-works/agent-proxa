@@ -15,6 +15,9 @@ if (tag !== `connector-v${host.VERSION}`) fail(`The tag "${tag}" is not connecto
 if (!process.env.CONNECTOR_SIGNING_KEY) fail('CONNECTOR_SIGNING_KEY is not set.');
 
 const sha256 = createHash('sha256').update(readFileSync(program)).digest('hex');
+// C18e: the signing job gets the program and the SHA-256 the build job wrote beside it; they must agree.
+const built = (() => { try { return readFileSync(`${program}.sha256`, 'utf8').split(/\s+/)[0]; } catch { return ''; } })();
+if (built !== sha256) fail(`${program} does not have the SHA-256 the build wrote (${program}.sha256).`);
 const message = Buffer.from(host.releaseMessage(host.VERSION, sha256));
 const sig = sign('sha384', message, createPrivateKey(process.env.CONNECTOR_SIGNING_KEY));
 const pub = createPublicKey({ key: Buffer.from(host.UPDATE_KEY, 'base64'), format: 'der', type: 'spki' });

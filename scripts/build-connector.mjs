@@ -24,7 +24,9 @@ writeFileSync(CONFIG, JSON.stringify({ main: MAIN, output: BLOB, disableExperime
 execFileSync(process.execPath, ['--experimental-sea-config', CONFIG], { stdio: 'inherit' });
 copyFileSync(process.execPath, EXE);
 // postject puts the script into the copy of node.exe; the fuse is Node's documented sentinel for single executables.
-execFileSync('npx', ['--yes', 'postject@1.0.0-alpha.6', EXE, 'NODE_SEA_BLOB', BLOB, '--sentinel-fuse', 'NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2'], { stdio: 'inherit', shell: true });
+// C18e (review V5): postject comes from package-lock.json (npm ci checks its integrity), never fetched at build time.
+const POSTJECT = join(ROOT, 'node_modules', 'postject', 'dist', 'cli.js');
+execFileSync(process.execPath, [POSTJECT, EXE, 'NODE_SEA_BLOB', BLOB, '--sentinel-fuse', 'NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2'], { stdio: 'inherit' });
 rmSync(BLOB, { force: true }); rmSync(CONFIG, { force: true });
 
 const sha = createHash('sha256').update(readFileSync(EXE)).digest('hex');

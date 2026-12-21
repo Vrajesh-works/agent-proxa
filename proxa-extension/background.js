@@ -8,7 +8,8 @@ const get = async k => (await chrome.storage.local.get(k))[k];
 // Only the Proxa web app may call the page ops, and only these (security review S1, 2026-12-20).
 // The extension trusts only the app sites its own manifest runs the bridge on (C15d): the unpacked build lists
 // localhost:8080 too, for the README's local run and the stranger run; the Web Store build lists only proxafor.me.
-const KNOWN_APPS = [['http://localhost:8080', '/'], ['https://proxafor.me', '/']];
+// C18i (review V9): only the app itself, under /app/; the landing and privacy pages never reach the extension.
+const KNOWN_APPS = [['http://localhost:8080', '/app/'], ['https://proxafor.me', '/app/']];
 export const appOrigins = listed => KNOWN_APPS.filter(([o]) => !Array.isArray(listed) || listed.some(m => m.startsWith(`${o}/`)));
 const listedApps = (() => { try { return chrome.runtime.getManifest().content_scripts.flatMap(c => c.matches); } catch { return null; } })();
 export const APP_ORIGINS = appOrigins(listedApps);
@@ -152,11 +153,17 @@ export function cleanAsk(r) {
 // C13e: while the app is in local test mode (the seeded Replay model), no request reaches a real model from here.
 export const testModeError = synced => (synced?.testMode === true
   ? 'Proxa is in test mode: it uses the Replay model, a seeded stand-in, so no real model is asked from here. To use your real models, open Proxa, Profile, Models, and click Use the real models.' : '');
+// C18k (review V11): the caller's max_tokens is a real cap: a reply longer than 8 characters per token is refused.
+export const replyError = (text, maxTokens) => (String(text).length > maxTokens * 8
+  ? `The model's reply was longer than this request allows (${(maxTokens * 8).toLocaleString('en-US')} characters), so Proxa did not use it. Try again.` : '');
 async function ask(req) {
   const stop = testModeError(await get('synced'));
   if (stop) throw new Error(stop);
-  const { provider, model, system, user } = cleanAsk(req);
-  return { text: (await native('ask', { provider, model, system, user })).text };
+  const { provider, model, system, user, max_tokens } = cleanAsk(req);
+  const text = String((await native('ask', { provider, model, system, user })).text ?? '');
+  const tooLong = replyError(text, max_tokens);
+  if (tooLong) throw new Error(tooLong);
+  return { text };
 }
 
 // ---- Autofill handoffs (C6c) ----

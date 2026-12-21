@@ -24,7 +24,7 @@ const FORM = readFileSync(join(HERE, 'c7-form.html'), 'utf8');
 const EXT = mkdtempSync(join(tmpdir(), 'proxa-ext-'));
 cpSync(SRC, EXT, { recursive: true });
 const manifest = JSON.parse(readFileSync(join(EXT, 'manifest.json'), 'utf8'));
-manifest.host_permissions.push('https://*/*');   // shim 1
+(manifest.host_permissions ||= []).push('https://*/*');   // shim 1
 writeFileSync(join(EXT, 'manifest.json'), JSON.stringify(manifest, null, 2));
 
 const ctx = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), 'proxa-e2e-')), {

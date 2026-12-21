@@ -1,6 +1,7 @@
 // E2E: the real unpacked Proxa extension in Chromium. App (demo) -> approve -> Autofill -> extension storage -> side panel
 // lists it -> Refuse removes it. The fill itself needs Chrome's permission prompt, so it is checked on the fixture form.
-import { chromium } from 'playwright-core';
+import { pathToFileURL as toUrl } from 'node:url';
+const { chromium } = await import(process.env.PLAYWRIGHT_CORE ? toUrl(process.env.PLAYWRIGHT_CORE).href : 'playwright-core');
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

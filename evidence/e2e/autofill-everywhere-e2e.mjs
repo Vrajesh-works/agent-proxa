@@ -28,7 +28,7 @@ const REPLY = JSON.stringify({ answers: [
 const EXT = mkdtempSync(join(tmpdir(), 'proxa-ext-'));
 cpSync(SRC, EXT, { recursive: true });
 const manifest = JSON.parse(readFileSync(join(EXT, 'manifest.json'), 'utf8'));
-manifest.host_permissions.push('https://*/*');   // shim 1
+(manifest.host_permissions ||= []).push('https://*/*');   // shim 1
 writeFileSync(join(EXT, 'manifest.json'), JSON.stringify(manifest, null, 2));
 
 const ctx = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), 'proxa-e2e-')), {
@@ -52,7 +52,7 @@ try {
   // ---- App: profile answers, then approve and send a job that has no known form address ----
   const app = await ctx.newPage();
   app.on('console', m => m.type() === 'error' && log('app console error:', m.text()));
-  await app.goto('http://localhost:8080/app/#/home?demo=1');
+  await app.goto('http://localhost:8080/app/#/home?e2e=1'); await app.reload();
   await app.waitForSelector('.nav[data-n="profile"]');
   await app.click('.nav[data-n="profile"]');
   await app.waitForSelector('#p-authorized');

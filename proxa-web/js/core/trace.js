@@ -111,12 +111,26 @@ export function checkTailored(t, master, { bannedWords = '' } = {}) {
 // C7c: an answer Claude drafted for a free-text question on an application form. It is checked against the whole master
 // plus `extra` (the user's profile answers and the job's company and title), so it may name the employer it is written
 // for, but no number, tool, skill or employer the master does not hold.
-export function checkAnswer(text, master, { extra = '', bannedWords = '' } = {}) {
+// C18c (review V3): `names` (the job's company and title) are removed from the text as whole phrases before the check,
+// so an answer may name the job without the title's words becoming facts it may claim. `extra` adds to the source and
+// is kept for the copilot's advice, which may discuss the posting.
+const phraseRe = n => new RegExp(`(^|[^\\w])${String(n).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+')}(?![\\w])`, 'gi');
+export function checkAnswer(text, master, { extra = '', names = [], bannedWords = '' } = {}) {
   const problems = [];
   const add = (rule, where, detail) => problems.push({ rule, where, detail });
   const source = `${masterText(master)}\n${extra}\nI`;   // answers are first person; resume bullets never are
-  checkText(text, 'answer', source, vocabOf(source), bannedList(bannedWords), add);
+  let said = text;
+  if (typeof said === 'string') for (const n of names.filter(x => typeof x === 'string' && x.trim()).sort((a, b) => b.length - a.length)) said = said.replace(phraseRe(n), '$1 ');
+  checkText(said, 'answer', source, vocabOf(source), bannedList(bannedWords), add);
   return { ok: !problems.length, problems };
+}
+
+// C18n (review V14): which flagged terms and numbers an edited draft still holds. A flagged draft may be kept only when
+// none is left, so a one-character edit does not make a model's claim the user's own.
+export function flaggedLeft(problems, text) {
+  const s = String(text || '');
+  return [...new Set((problems || []).filter(p => ['new-term', 'new-number', 'banned-word', 'contact'].includes(p.rule) && p.detail)
+    .flatMap(p => String(p.detail).split(/,\s*/)).filter(d => d && phraseRe(d).test(s)))];
 }
 
 // Review R40: the master itself comes from a model reading the upload. Every number and technical term in the master

@@ -37,6 +37,8 @@
       if (!d.block && AVAILABLE.test(words)) return 'availableDate';
       if (/salary|compensation|pay expectation|desired pay/.test(words)) return 'salary';
     }
+    // C18b (review V2): a question that asks about authorization and sponsorship at once is the user's to answer.
+    if (QUESTIONS[0][1].test(words) && QUESTIONS[1][1].test(words)) return null;
     const asked = QUESTIONS.find(([, re]) => re.test(words))?.[0];
     if (asked) return choice || (asked === 'degree' && !area) ? asked : null;
     if (d.block && !area) {
@@ -71,7 +73,8 @@
   const YES_NO = new Set(['authorized', 'sponsorship', 'relocate', 'hispanic', 'veteran', 'disability']);
   const DECLINE = /decline|prefer not|rather not|(not|n't) (wish|want|like) to|choose not|not to (answer|say|disclose|self)|no answer/;
   const norm = s => String(s ?? '').toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/\s+/g, ' ').trim();
-  const polarity = t => DECLINE.test(t) ? 'decline' : /^no\b|\bnot\b|n't\b/.test(t) ? 'no' : 'yes';
+  // C18b: an option that starts with Yes or No means that, whatever follows ("Yes, ... do not require sponsorship").
+  const polarity = t => DECLINE.test(t) ? 'decline' : /^no\b/.test(t) ? 'no' : /^yes\b/.test(t) ? 'yes' : /\bnot\b|n't\b/.test(t) ? 'no' : 'yes';
   const level = t => /\bph\.? ?d\b|doctor/.test(t) ? 'doctor' : /master|\bm\.?(s|a|sc|eng|tech|phil)\b|\bmba\b/.test(t) ? 'master'
     : /bachelor|\bb\.?(s|a|sc|eng|tech)\b/.test(t) ? 'bachelor' : /associate/.test(t) ? 'associate' : /high school|secondary|\bged\b/.test(t) ? 'school' : '';
   const escape = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -88,6 +91,8 @@
     else {
       const v = norm(value);
       const want = v === 'decline' ? 'decline' : !YES_NO.has(key) ? '' : /^(yes|y|true)$/.test(v) ? 'yes' : /^(no|n|false)$/.test(v) ? 'no' : '';
+      const other = { authorized: /sponsor|\bvisa\b/, sponsorship: /authori[sz]/ }[key];
+      if (want && other && opts.some(o => other.test(o.t))) return -1;   // C18b: options that mix the two are left
       if (want) {
         hits = opts.filter(o => polarity(o.t) === want);
         const exact = hits.filter(o => o.t.replace(/[.!]$/, '') === want);
@@ -230,7 +235,22 @@
     if (block) d.block = block;
     return d;
   }
-  const controls = () => [...document.querySelectorAll('input, textarea, select')].filter(el => el.type !== 'hidden' && !el.disabled && !el.readOnly);
+  // C18d (review V4): only controls the user can see. A radio or file input often hides itself behind a styled label,
+  // so it counts as shown when its label or field box is. Hidden, unrendered and off-page controls are never touched.
+  const shown = el => {
+    if (el.closest('[hidden], [aria-hidden="true"]')) return false;
+    if (el.checkVisibility && !el.checkVisibility({ visibilityProperty: true })) return false;
+    for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
+      const st = getComputedStyle(n);
+      if (st.display === 'none' || st.visibility === 'hidden') return false;
+      if (/absolute|fixed/.test(st.position) && (parseFloat(st.left) < -999 || parseFloat(st.top) < -999)) return false;
+    }
+    const r = el.getBoundingClientRect();
+    return !(r.width && (r.right <= 0 || r.bottom <= 0));
+  };
+  const visible = el => shown(el) || ((el.type === 'radio' || el.type === 'file')
+    && [...(el.labels || []), el.closest('label, fieldset, [class*="field"]')].some(x => x && x !== el && shown(x)));
+  const controls = () => [...document.querySelectorAll('input, textarea, select')].filter(el => el.type !== 'hidden' && !el.disabled && !el.readOnly && visible(el));
 
   // Sets a value the way typing would, so React and other frameworks see it (the native setter, then input and change).
   const fire = el => { el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
@@ -253,7 +273,9 @@
   };
 
   // C7e: what was filled, every field left for the user by its label, required fields still empty, and click-only pickers.
-  function fill(rec) {
+  function fill(rec, origin) {
+    // C18m (review V13): the side panel checked one site; if the tab has moved since, nothing is filled.
+    if (origin && location.origin !== origin) return { moved: location.href, filled: [], left: [], widgets: [], required: 0, url: location.href };
     const els = controls(), descs = els.map(describe);
     const steps = plan(descs, rec);
     const filled = [], touched = new Set();

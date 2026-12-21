@@ -72,7 +72,7 @@ test('C15d the Web Store package is the extension without the development key or
   const m = JSON.parse(readFileSync(new URL('../proxa-extension/manifest.json', import.meta.url), 'utf8'));
   const s = storeManifest(m);
   assert.ok(!('key' in s));
-  assert.deepEqual(s.content_scripts.flatMap(c => c.matches), ['https://proxafor.me/*']);
+  assert.deepEqual(s.content_scripts.flatMap(c => c.matches), ['https://proxafor.me/app/*']);
   const { key, content_scripts, ...rest } = m;
   const { content_scripts: _, ...sRest } = s;
   assert.deepEqual(sRest, rest, 'nothing else changes');

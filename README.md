@@ -11,8 +11,9 @@ confirm. Then one flow, in five tabs:
    (not the model) checks every line against the master, and the session logs every step, including the exact prompt
    and answer. You can ask follow-up questions in the session's chat.
 3. **Approve, then Apply with autofill.** The application form opens and the Proxa extension fills it with your
-   details and that exact resume when you click Fill. Proxa never submits, applies, sends or posts anything: you check
-   the form and press Submit yourself.
+   details and that exact resume when you click Fill. Proxa never submits or applies: you check the form and press
+   Submit yourself. What it does send: your master resume and the posting go to your model's provider (Anthropic or
+   OpenAI) through your own CLI, and each field Fill sets is visible to the site before you press Submit.
 4. **Tracker.** Where each application stands, and which resume went with it.
 
 **Home** shows what needs you; **Profile** holds the master resume, the answers forms ask for, your models and settings.
