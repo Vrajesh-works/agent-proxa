@@ -235,21 +235,29 @@
     if (block) d.block = block;
     return d;
   }
-  // C18d (review V4): only controls the user can see. A radio or file input often hides itself behind a styled label,
-  // so it counts as shown when its label or field box is. Hidden, unrendered and off-page controls are never touched.
-  const shown = el => {
+  // C18d (review V4): only controls the user can see. Every box around a control must be shown: not inside [hidden] or
+  // [aria-hidden="true"], not display:none or visibility:hidden, and not moved off the page. A radio or file input often
+  // hides only itself behind a styled label, so for those the input's own style is excused when every box around it is
+  // shown; a radio then also needs one of its own labels shown (security review of 0769d5e: a visible fieldset around a
+  // hidden box is not proof).
+  const boxShown = (el, from) => {
     if (el.closest('[hidden], [aria-hidden="true"]')) return false;
-    if (el.checkVisibility && !el.checkVisibility({ visibilityProperty: true })) return false;
-    for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
+    if (from.checkVisibility && !from.checkVisibility({ visibilityProperty: true })) return false;
+    for (let n = from; n && n.nodeType === 1; n = n.parentElement) {
       const st = getComputedStyle(n);
       if (st.display === 'none' || st.visibility === 'hidden') return false;
       if (/absolute|fixed/.test(st.position) && (parseFloat(st.left) < -999 || parseFloat(st.top) < -999)) return false;
     }
-    const r = el.getBoundingClientRect();
+    const r = from.getBoundingClientRect();
     return !(r.width && (r.right <= 0 || r.bottom <= 0));
   };
-  const visible = el => shown(el) || ((el.type === 'radio' || el.type === 'file')
-    && [...(el.labels || []), el.closest('label, fieldset, [class*="field"]')].some(x => x && x !== el && shown(x)));
+  const shown = el => boxShown(el, el);
+  const visible = el => {
+    if (shown(el)) return true;
+    if (el.type !== 'radio' && el.type !== 'file') return false;
+    if (!el.parentElement || !boxShown(el, el.parentElement)) return false;
+    return el.type === 'file' || [...(el.labels || [])].some(shown);
+  };
   const controls = () => [...document.querySelectorAll('input, textarea, select')].filter(el => el.type !== 'hidden' && !el.disabled && !el.readOnly && visible(el));
 
   // Sets a value the way typing would, so React and other frameworks see it (the native setter, then input and change).

@@ -168,7 +168,7 @@ Also: [SIGNOFF.md](SIGNOFF.md) (what was and was not checked, the driver's seat,
 ## Status, 2026-12-21
 
 What ran:
-- the tests, 215 of 215, including Fill run on a DOM (jsdom);
+- the tests, 216 of 216, including Fill run on a DOM (jsdom);
 - the fixture eval: 26 cases, 22 caught, 4 known gaps missed (F11, F12, F13, F18; F17 caught since C14) (`evidence/37-eval-fixture-after-c14.txt`);
 - the held-out live eval: 11 postings through Claude Code, 11 of 11 first drafts passed C1 with no repair, weak evidence because the drafts mostly copied the master (`evidence/12-eval-live-heldout.txt`, `eval/README.md`);
 - the controlled failure, seeded and live (`controlled-failure/REVIEW.md`);

@@ -104,6 +104,18 @@ test('C18d V4 the side panel lists every Profile answer Fill may use and says th
   assert.match(sp, /site can see/i);
 });
 
+test('C18d V4 a radio or file input inside a hidden box is never filled, even within a visible fieldset (security review of 0769d5e)', () => {
+  const w = page(`<form><fieldset><legend>Will you require visa sponsorship?</legend>
+    <div style="display:none"><input type="radio" name="sp1" id="s1y" value="yes"><label for="s1y">Yes</label><input type="radio" name="sp1" id="s1n" value="no"><label for="s1n">No</label></div></fieldset>
+    <fieldset><legend>Will you need sponsorship in the future?</legend>
+    <label><input type="radio" name="sp2" value="yes" style="opacity:0">Yes</label><label><input type="radio" name="sp2" value="no" style="display:none">No</label></fieldset>
+    <div class="field" hidden><label for="cv">Resume</label><input type="file" id="cv"></div></form>`);
+  w.proxaFill({ ...REC, pdf: null }, 'https://job-boards.greenhouse.io');
+  const checked = n => w.document.querySelector(`input[name="${n}"]:checked`)?.value || '';
+  assert.equal(checked('sp1'), '', 'radios in a display:none box are left');
+  assert.equal(checked('sp2'), 'no', 'a styled radio whose own label is shown is still filled');
+});
+
 // ---- C18g (V7) ----
 test('C18g V7 re-reading a job drops its decision and unstages it; unstage does not wait for detection', () => {
   const app = read('proxa-web/js/app.js');

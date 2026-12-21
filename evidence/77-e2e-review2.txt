@@ -1,4 +1,4 @@
-extension 0.12.5
+extension 0.12.6
 PASS the app page reaches the extension (V9)
 PASS the landing page does not (V9)
 PASS handoff staged with the Profile answers
