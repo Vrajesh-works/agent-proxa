@@ -349,6 +349,7 @@ table.tbl{width:100%;border-collapse:separate;border-spacing:0}
 .md-lim .i{width:15px;height:15px;flex:none;margin-top:2px;color:var(--text-3)}
 .md-act{margin-top:14px;gap:8px}
 .md-pick,.md-setup{margin-bottom:16px}
+.md-upd{margin-top:12px}
 /* C16c: a model tool's sign-in, from its card; the steps themselves are in the extension's sign-in tab */
 .sg-start{margin-top:14px}
 .sg-err{margin:14px 0 0}

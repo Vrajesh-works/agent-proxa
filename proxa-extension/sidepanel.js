@@ -18,7 +18,7 @@ async function render() {
     ? `<div class="who"><span class="av" aria-hidden="true">${esc(a.name.trim().charAt(0).toUpperCase())}</span><div><b>${esc(a.name)}</b><span class="mut">${esc(a.email || 'Local test account')}</span></div></div>`
     : '<p>Open the Proxa app and sign in. The extension uses the same account and the same models; there is nothing to sign in to here.</p>';
   let tools;
-  if (!s.connector) tools = /out of date/.test(s.error) ? `<p><span class="bad">Proxa Connector out of date.</span></p><p class="mut">${esc(s.error.replace(/^.*?out of date\. /, ''))}</p>`
+  if (!s.connector) tools = /out of date/.test(s.error) ? `<p><span class="bad">Proxa Connector out of date.</span></p><p class="mut">On Windows: <a href="https://github.com/Vrajesh-works/agent-proxa/releases/latest/download/ProxaConnector.exe" target="_blank" rel="noopener">download the new Proxa Connector</a> and open it. On a Mac: run <code>install.sh</code> again. Then restart Chrome.</p>`
     : `<p><span class="bad">Proxa Connector not installed.</span></p><p class="mut">On Windows: <a href="https://github.com/Vrajesh-works/agent-proxa/releases/latest/download/ProxaConnector.exe" target="_blank" rel="noopener">download the Proxa Connector</a> and open it. On a Mac: run <code>install.sh</code>. Then restart Chrome.</p>`;
   else tools = `<ul class="mdl">${m.connected.map(p => {
     const t = s.tools[p] || {}, P = PROVIDERS[p];

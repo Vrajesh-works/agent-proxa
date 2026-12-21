@@ -146,7 +146,7 @@ nothing. **Download CSV** exports the list.
 ## Status, 2026-12-20
 
 What ran:
-- the tests, 173 of 173;
+- the tests, 174 of 174;
 - the fixture eval: 26 cases, 21 caught, 5 known gaps missed;
 - a Playwright E2E run of the whole pipeline in local test mode (`evidence/28-e2e-c12.txt`);
 - autofill on a fixture form, and the real extension's handoff in Chromium (`evidence/11-autofill-e2e.txt`);

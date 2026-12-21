@@ -225,3 +225,20 @@ the app had synced a master; a relayed Claude link handed over unquoted would ha
 passed the site check (the connector now takes only a whole authorize link); after a failed sign-in the app card stopped
 following the tab (Try again or closing it there left the card on Try again); the tab's failed and stopped titles lost
 their colour to the box's paragraph style.
+
+## C15c: An old connector gets the Download button
+
+Run by Claude on 2026-12-20 with `update-e2e.mjs` (log: `../55-e2e-update-connector.txt`): the real app and the real
+unpacked extension in Chromium, with a stand-in connector that answers like connector 0.7.0, one release before the
+sign-in ops this Proxa needs. The script backs up the Chromium connector key and restores it. Before this change such a
+connector counted as installed, so Models offered a sign-in that would fail and showed no Download button
+(`../54-red-connector-min.txt`; green: `../56-green-connector-min.txt`).
+
+| File | What it shows |
+|---|---|
+| e2e-88-models-update-connector.png | C15c: Models with an old connector: one Update the Proxa Connector card with the Download button |
+| e2e-89-sidepanel-update-connector.png | C15c: the side panel says the same, with a link to the download |
+
+Defects found while taking these, and fixed before the commit that added them: the side panel printed the download address
+as plain text instead of a link; Models showed the long first-time setup card and a red banner with the raw address
+instead of one short update card.

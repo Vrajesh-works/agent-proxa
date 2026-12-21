@@ -2,7 +2,7 @@
 // handoffs the side panel fills forms from (C6c, C7), the synced master, account and models and the pending job of the
 // job page panel (C8, C13c), and the events the user makes with a handoff for its Agent session (C13d). It reads no
 // pages and never submits, applies or sends.
-import { PROVIDERS, cleanPrefs, signinLink, cleanSigninCode } from './core/models.js';
+import { PROVIDERS, cleanPrefs, signinLink, cleanSigninCode, CONNECTOR_MIN, olderThan } from './core/models.js';
 const get = async k => (await chrome.storage.local.get(k))[k];
 
 // Only the Proxa web app may call the page ops, and only these (security review S1, 2026-12-20).
@@ -38,8 +38,8 @@ async function modelStatus() {
   const models = (await get('synced'))?.models || cleanPrefs(undefined);
   let tools = {}, connector = '', error = '';
   try { ({ connector, ...tools } = await native('status')); } catch (e) { error = e.message; }
-  // A connector from before C13 answers for Claude Code only, without per-tool status: it must be installed again.
-  if (connector && !tools.claude) { connector = ''; tools = {}; error = OUT_OF_DATE; }
+  // A connector older than this Proxa needs (C15c) is out of date, so the app and side panel show the download.
+  if (connector && olderThan(connector, CONNECTOR_MIN)) { connector = ''; tools = {}; error = OUT_OF_DATE; }
   const ready = models.connected.some(p => tools[p]?.installed && tools[p]?.loggedIn);
   return { connector, error, tools, models, ready };
 }

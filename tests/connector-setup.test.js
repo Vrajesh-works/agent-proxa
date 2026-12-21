@@ -89,3 +89,18 @@ test('C15d the Web Store package is the extension without the development key or
     assert.deepEqual(packed, s);
   } finally { rmSync(out, { recursive: true, force: true }); }
 });
+
+test('C15c a connector older than the one this Proxa needs is out of date, with the download button', async () => {
+  const { CONNECTOR_MIN, olderThan } = await import('../proxa-web/js/core/models.js');
+  const { createRequire } = await import('node:module');
+  const hostVersion = createRequire(import.meta.url)('../proxa-connector/host.js');
+  assert.equal(CONNECTOR_MIN, '0.7.1', 'sign-in (C16) and its security fix need connector 0.7.1');
+  for (const [v, old] of [['0.4.0', true], ['0.6.1', true], ['0.7.0', true], ['0.7.1', false], ['0.7.10', false], ['0.10.0', false], ['1.0.0', false], ['', true], ['junk', true]]) {
+    assert.equal(olderThan(v, CONNECTOR_MIN), old, v);
+  }
+  assert.ok(hostVersion, 'host.js loads');
+  const src = readFileSync(new URL('../proxa-connector/host.js', import.meta.url), 'utf8');
+  assert.ok(!olderThan(src.match(/const VERSION = '([\d.]+)'/)[1], CONNECTOR_MIN), 'the connector in this repo is new enough');
+  const bg = readFileSync(new URL('../proxa-extension/background.js', import.meta.url), 'utf8');
+  assert.match(bg, /olderThan\(connector, CONNECTOR_MIN\)/, 'the extension applies it to the connector it finds');
+});

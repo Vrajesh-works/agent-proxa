@@ -321,7 +321,9 @@ the connector stays a separate program, installed with one download.
   Windows SmartScreen warns on first run; Profile, Models says so and how to continue.
 - **C15c. Where the user sees it:** Profile, Models, Set up once: on Windows **Download the connector** (the latest
   release), open it, restart Chrome; elsewhere the install.sh line. The extension's own messages point to the same
-  download. The page notices the connector on its own once Chrome restarts.
+  download. The page notices the connector on its own once Chrome restarts. A connector older than the one this Proxa needs (`CONNECTOR_MIN` in `core/models.js`, raised
+  whenever the extension or app needs a new connector op) is reported as out of date everywhere, with the same
+  **Download the connector** button, so no feature fails on an old connector without saying how to fix it.
 - **C15d. Web Store package (`scripts/package-extension.mjs`):** zips `proxa-extension/` for upload, without the
   development `key` (the store assigns its own id) and without the `http://localhost:8080` app page, so a store
   install trusts only proxafor.me (the background trusts only the app sites its manifest lists); nothing else changes. `docs/webstore/` holds the listing text,
