@@ -12,7 +12,7 @@ tools and numbers a posting asks for.
 
 The user signs in with Google, uploads their resume once (it becomes the **master resume**, which they check and
 confirm), and sets what jobs they want. Proxa reads public job boards, keeps the jobs that pass the user's criteria and
-share enough skills with the master, and asks Claude to write a resume for each job **from master facts only**. Code
+share enough skills with the master, and asks the user's own model (Claude Code, or ChatGPT through Codex CLI, since C13) to write a resume for each job **from master facts only**. Code
 (not the model) checks every line against the master. Each resume then waits for the user to approve, refuse or defer
 it. Nothing is applied for, sent or posted.
 
@@ -23,7 +23,7 @@ it. Nothing is applied for, sent or posted.
 | Vrajesh Nasit | Owner and builder; the first user; decides at the gate |
 | Job seekers who use it | Their resume facts are the input; their name goes on the output |
 | Recruiters and hiring managers | Read the resumes; harmed if a resume claims what the candidate never did |
-| Anthropic | Runs Claude under the user's own plan; receives resume facts and job text |
+| Anthropic, OpenAI | Run the model the user picked (Claude Code or Codex CLI) under the user's own plan; receive resume facts and job text |
 | Greenhouse, Lever, Ashby boards | Public job data is read, never written |
 
 ## Success, and how it is measured
