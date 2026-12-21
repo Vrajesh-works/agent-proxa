@@ -50,20 +50,20 @@ svg.i{width:16px;height:16px;flex:none}
 .card p,.box p{color:var(--text-2);margin:4px 0 0}
 .box p.mut,.card p.mut{color:var(--text-3)}
 
-/* Connection choice: a ring that takes the disc when chosen (the stand-in, standing in for you). */
-.card{position:relative;margin:10px 0;cursor:default;transition:border-color .15s,box-shadow .15s}
-#c-key{cursor:pointer}
-.card .head{display:flex;align-items:center;gap:10px}
-.pick{position:relative;flex:none;width:18px;height:18px;border-radius:50%;border:2px solid var(--border-strong);transition:border-color .2s}
-.pick::after{content:"";position:absolute;inset:2px;border-radius:50%;background:var(--vermilion);transform:scale(0);transition:transform .25s cubic-bezier(.16,1,.3,1)}
-.card.on{border-color:var(--text)}
-.card.on .pick{border-color:var(--text)}
-.card.on .pick::after{transform:scale(1)}
-.card .now{display:none;margin-left:auto;font-size:11px;font-weight:600;color:var(--text-2);background:var(--subtle);border-radius:99px;padding:2px 9px;font-size:12px}
-.card.on .now{display:inline-block}
-#cc-st,#key-st{margin-top:10px}
-#key-st:empty{display:none}
-#cc-act:not(:empty){margin-top:6px}
+/* Account and models (C13c): mirrored from the Proxa app, never chosen here. */
+.who{display:flex;align-items:center;gap:10px;margin-top:4px}
+.who .av{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--subtle);color:var(--text-2);font-weight:650;font-size:13px}
+.who b{display:block;color:var(--text);font-size:13.5px;line-height:1.3}
+.who .mut{display:block;line-height:1.3;overflow-wrap:anywhere}
+.mdl{list-style:none;margin:12px 0 0;padding:0;border-top:1px solid var(--border)}
+.mdl li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:10px 0;border-bottom:1px solid var(--border)}
+.mdl .nm{font-weight:600;color:var(--text)}
+.mdl .via{color:var(--text-3);font-size:12.5px}
+.mdl .role{margin-left:auto;font-size:11.5px;font-weight:600;color:var(--text-2);background:var(--subtle);border-radius:99px;padding:2px 9px}
+.mdl .role.def{background:var(--text);color:var(--bg)}
+.mdl .st{flex-basis:100%;font-size:12.5px}
+.mdl .st button{height:28px;padding:0 12px;margin:6px 6px 0 0;font-size:12.5px}
+#ac > p.mut:last-child{margin-top:10px}
 
 label.mut{display:block;margin:12px 0 4px;font-weight:600;color:var(--text-2)}
 input,select{width:100%;height:38px;padding:0 12px;border-radius:10px;border:1px solid var(--border-strong);background:var(--bg);color:inherit;font:inherit;margin:12px 0 0}

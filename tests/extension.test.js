@@ -22,7 +22,7 @@ test('S1 only the Proxa app origins may call page ops', () => {
 test('C8e every op from the extension\'s own pages; page ops only from the app; nothing else', () => {
   const self = { id: 'ext', base: 'chrome-extension://ext/' };
   assert.ok(allowed({ id: 'ext', url: 'chrome-extension://ext/sidepanel.html' }, 'stageJob', self), 'side panel');
-  assert.ok(allowed({ id: 'ext', url: 'chrome-extension://ext/sidepanel.html', tab: { id: 3 } }, 'setKey', self), 'side panel opened as a tab');
+  assert.ok(allowed({ id: 'ext', url: 'chrome-extension://ext/sidepanel.html', tab: { id: 3 } }, 'status', self), 'side panel opened as a tab');
   assert.ok(allowed({ id: 'ext', url: 'https://proxafor.me/app/', tab: { id: 1 } }, 'sync', self), 'the app, a page op');
   assert.ok(!allowed({ id: 'ext', url: 'https://proxafor.me/app/', tab: { id: 1 } }, 'stageJob', self), 'the app, a panel op');
   assert.ok(!allowed({ id: 'ext', url: 'https://evil.example/', tab: { id: 2 } }, 'ping', self), 'any other site');
@@ -35,14 +35,15 @@ test('C8e every op from the extension\'s own pages; page ops only from the app; 
 // job sites stay optional permissions the user grants in Chrome's own prompt; the only standing host is the Claude API.
 // C7b changed it again (2026-12-20): the optional permission covers any https site, requested at the user's first click
 // on Fill or Draft answers. Standing access is still the Claude API only, and there is still no content script on job sites.
-test('C7b the extension has standing access only to the Claude API; job sites only through optional permissions', () => {
+// C13b changed it (2026-12-20): the API key path is gone, so the Claude API host permission is gone too.
+test('C7b the extension has no standing host access; job sites only through optional permissions', () => {
   const m = JSON.parse(readFileSync(new URL('../proxa-extension/manifest.json', import.meta.url)));
   assert.deepEqual(m.permissions.sort(), ['nativeMessaging', 'scripting', 'sidePanel', 'storage']);
-  assert.deepEqual(m.host_permissions, ['https://api.anthropic.com/*']);
+  assert.ok(!m.host_permissions?.length, 'C13b: no API key path, so no standing host at all');
   assert.deepEqual(m.optional_host_permissions, ['https://*/*']);
   assert.deepEqual(ATS, ['https://boards.greenhouse.io/*', 'https://job-boards.greenhouse.io/*', 'https://jobs.lever.co/*', 'https://jobs.ashbyhq.com/*'], 'the hosts whose formUrl the extension trusts (C6b)');
   assert.deepEqual(m.content_scripts.flatMap(c => c.matches), ['http://localhost:8080/*', 'https://proxafor.me/*']);
-  assert.deepEqual([...PAGE_OPS].sort(), ['applied', 'claude', 'forget', 'handoff', 'inbox', 'ping', 'sync', 'unstage'], 'C8e, C9e');
+  assert.deepEqual([...PAGE_OPS].sort(), ['ask', 'events', 'forget', 'handoff', 'inbox', 'ping', 'sync', 'unstage'], 'C8e, C13c, C13d');
   const bridgeOps = readFileSync(new URL('../proxa-extension/bridge.js', import.meta.url), 'utf8').match(/OPS = new Set\(\[([^\]]*)\]/)[1];
   assert.deepEqual(bridgeOps.match(/'(\w+)'/g).map(s => s.slice(1, -1)).sort(), [...PAGE_OPS].sort());
 });

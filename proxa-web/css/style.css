@@ -269,7 +269,7 @@ table.tbl{width:100%;border-collapse:separate;border-spacing:0}
   .demo-bar{flex-wrap:wrap}.demo-bar .grow{flex:1 1 calc(100% - 40px)}
 }
 /* ---------- C12: Home, Jobs search, Agent sessions, Profile ---------- */
-.head.sub{margin:4px 0 18px}.head.sub h2{font:600 20px/1.2 var(--display);letter-spacing:-.02em}.head.sub .lead{font-size:13.5px}
+.head.sub{margin:4px 0 18px;flex-wrap:nowrap;align-items:flex-start}.head.sub>.flex{flex:none;margin-top:2px}.head.sub h2{font:600 20px/1.2 var(--display);letter-spacing:-.02em}.head.sub .lead{font-size:13.5px}
 .pipe{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-bottom:16px}
 .pipe .stat{color:inherit;text-decoration:none;transition:border-color .15s,transform .15s var(--ease)}
 .pipe .stat:hover{border-color:var(--border-strong);transform:translateY(-1px)}
@@ -343,3 +343,26 @@ table.tbl{width:100%;border-collapse:separate;border-spacing:0}
 .pf-row b{font-weight:600;min-width:0}
 .pf-row span{color:var(--text-3);text-align:right;flex:none;max-width:55%}
 .pf-row .pf-warn{color:var(--wait)}
+
+/* C13b Models: connected model tools, default and backup, the connect picker. */
+.chip.c-dark{background:var(--text);color:var(--bg)}
+.md-grid{align-items:start}
+.md .card-h{align-items:flex-start}
+.md-h h3{margin:0}.md-h .s{display:block;margin-top:2px;font-size:12.5px;color:var(--text-3)}
+.md-st{font-size:13.5px;font-weight:600}
+.md .hint{margin-top:10px}
+.md .hint code,.md-lim code{font:12px var(--mono);background:var(--subtle);border:1px solid var(--border);padding:1px 6px;border-radius:6px;white-space:nowrap}
+.md select{margin-bottom:2px}
+.md-lim{display:flex;gap:8px;align-items:flex-start;margin:14px 0 0;padding:10px 12px;border-radius:10px;background:var(--subtle);font-size:12.5px;line-height:1.5;color:var(--text-2)}
+.md-lim .i{width:15px;height:15px;flex:none;margin-top:2px;color:var(--text-3)}
+.md-act{margin-top:14px;gap:8px}
+.md-pick,.md-setup{margin-bottom:16px}
+.md-opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.md-opt{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:14px;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text);font:inherit;text-align:left;cursor:pointer;transition:border-color .15s,background .15s}
+.md-opt:hover{border-color:var(--border-strong);background:var(--hover)}
+.md-opt b{font-size:14px}.md-opt>span:not(.chip){font-size:12.5px;color:var(--text-3)}
+.md-opt .chip{margin-top:6px}
+.md-pick .hint{margin-top:12px}
+.step .n.done{background:var(--good-bg);border-color:transparent;color:var(--good)}.step .n.done .i{width:14px;height:14px}
+.md-test{align-items:flex-start}
+@media(max-width:820px){.head.sub{flex-wrap:wrap}.md-test{flex-wrap:wrap}.md-test .grow{flex:1 1 calc(100% - 40px)}.md-test .btn{margin-left:28px}}

@@ -24,4 +24,4 @@ else
   put "$HOME/.config/BraveSoftware/Brave-Browser/NativeMessagingHosts"
 fi
 echo "Proxa Connector installed for extension $EXT_ID. Restart Chrome if it was open."
-command -v claude >/dev/null || echo "Claude Code not found. Install it from https://claude.com/claude-code"
+command -v claude >/dev/null || command -v codex >/dev/null || command -v gemini >/dev/null || echo "No model tool found. Install Claude Code, Codex CLI or Gemini CLI and sign in, then connect it in Proxa, Profile, Models."

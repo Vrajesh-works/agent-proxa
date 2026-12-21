@@ -158,8 +158,9 @@ try {
   expect('Fill submitted nothing', await form.evaluate(() => !window.__submitted && !window.__clicked), 'submitted');
   await panel.click('#mark-applied');
   await panel.waitForFunction(() => /Marked as applied/.test(document.getElementById('mark-row').innerText));
-  const marks = await stored('marks');
-  expect('the extension keeps the mark: job id and time only', marks?.length === 1 && marks[0].jobId === 'wd:acme:42' && Object.keys(marks[0]).sort().join() === 'at,jobId', marks);
+  // C13d: the mark is now an 'applied' event, kept with the fill event for the job's Agent session.
+  const marks = (await stored('events'))?.filter(e => e.kind === 'applied');
+  expect('the extension keeps the mark as an applied event: job, session, kind, text and time only', marks?.length === 1 && marks[0].jobId === 'wd:acme:42' && Object.keys(marks[0]).sort().join() === 'at,jobId,kind,sessionId,text', marks);
   await panel.locator('#fill-st').screenshot({ path: join(HERE, 'e2e-44-sidepanel-mark-applied.png') });
 
   // The app takes the mark when it next opens.
@@ -169,7 +170,7 @@ try {
   await app.waitForFunction(() => [...document.querySelectorAll('.toast')].some(t => /now Applied, from the extension/.test(t.textContent)), null, { timeout: 15000 });
   const acme = await jobOf('wd:acme:42');
   expect('the app moved the job to Applied at the mark\'s time', acme.track?.stage === 'applied' && acme.track.history[0].at === marks[0].at, acme.track);
-  expect('the mark was taken and cleared', !(await stored('marks')), await stored('marks'));
+  expect('the mark was taken and cleared', !(await stored('events')), await stored('events'));
   await app.waitForFunction(() => [...document.querySelectorAll('#col-applied ~ .tk-card .tk-title')].some(a => a.textContent === 'Software Engineer, New Grad'));
   expect('the board shows it under Applied', true);
 

@@ -7,7 +7,7 @@ confirm. Then one flow, in five tabs:
 
 1. **Jobs.** Proxa reads public job boards (Greenhouse, Lever, Ashby) on your search and ranks the jobs by how many of
    the skills they name are in your master. No model is used yet.
-2. **Create resume.** You pick a job. An **Agent** session starts: Claude writes a resume from master facts only, code
+2. **Create resume.** You pick a job. An **Agent** session starts: your model writes a resume from master facts only, code
    (not the model) checks every line against the master, and the session logs every step, including the exact prompt
    and answer. You can ask follow-up questions in the session's chat.
 3. **Approve, then Apply with autofill.** The application form opens and the Proxa extension fills it with your
@@ -16,13 +16,15 @@ confirm. Then one flow, in five tabs:
 4. **Tracker.** Where each application stands, and which resume went with it.
 
 **Home** shows what needs you; **Profile** holds the master resume, the answers forms ask for, your models and settings.
-There is no Proxa server. The web app is static files; your data stays in your browser; Claude runs under your own
-Claude Code sign-in through a small local connector.
+There is no Proxa server. The web app is static files; your data stays in your browser; the model is one you already
+use on your computer, signed in with your own account: Claude Code, Codex CLI (ChatGPT) or Gemini CLI, reached through
+the Proxa extension and a small local connector. You pick a default and a backup.
 
 ## Requirements
 
 - Node.js 22 or newer, Git, Chrome 116 or newer.
-- For the real model: Claude Code installed and signed in (`claude auth login`). Not needed for local test mode.
+- For a real model: Claude Code (`claude auth login`), Codex CLI (`codex login`) or Gemini CLI installed and signed in.
+  Not needed for local test mode.
 
 ## Run it locally
 
@@ -35,24 +37,31 @@ npm run serve       # http://localhost:8080
 ```
 
 Sign in with Google (below), or open http://localhost:8080/app/#/home?e2e=1 for **local test mode**: a local test user
-and the **Replay model**, a seeded stand-in for Claude, labeled on every screen, that copies master lines without
-rewording. Test mode exists only on http://localhost; the E2E scripts use it.
+and the **Replay model**, a seeded stand-in for a real model, labeled on every screen, that copies master lines without
+rewording. Test mode exists only on http://localhost; the E2E scripts use it. **Profile, Models** can switch the test
+user to the real models on your computer.
 
 Google sign-in needs a Google OAuth client ID in `proxa-web/js/config.js` (Google Cloud Console, APIs and Services,
 Credentials, OAuth client ID, Web application, authorized JavaScript origins `http://localhost:8080` and
 `https://proxafor.me`). Without one, the sign-in page says it is not set up. The hosted copy is https://proxafor.me/
 (GitHub Pages). The extension never trusts the shared github.io origin (S12).
 
-## Connect Claude
+## Connect a model
 
 1. `chrome://extensions`, turn on Developer mode, **Load unpacked**, choose the `proxa-extension` folder.
-2. Install the connector, then restart Chrome:
+2. Install the connector, then restart Chrome (again after you update Proxa: an old connector is reported as out of
+   date):
    - Windows: `powershell -ExecutionPolicy Bypass -File proxa-connector\install.ps1`
    - macOS or Linux: `sh proxa-connector/install.sh`
-3. Click the Proxa toolbar icon. The side panel should say it is connected with your Claude plan; if it says
-   "Not signed in", use its **Sign in to Claude** button (Anthropic's own sign-in).
-4. In the app, **Profile, Models** shows the connection. Upload your resume in **Profile, Master resume**, check it,
-   Confirm.
+3. Sign in to the tool you use, once, in a terminal: `claude auth login`, `codex login`, or `gemini`. Proxa never sees
+   the sign-in.
+4. In the app, **Profile, Models**: Claude is connected to start with; **+ Connect a model** adds ChatGPT (Codex CLI) or
+   Gemini (Gemini CLI). Pick a **default** and, if you like, a **backup**: a call that fails on the default (not
+   installed, not signed in, an error) goes once to the backup, and the Agent session says so. Each card says how
+   that tool is locked down: Claude Code runs with every tool off; Codex runs with each acting feature turned off by
+   name in a read-only sandbox; Gemini CLI runs in default approval mode and has not been tested by Proxa yet.
+5. The side panel (the Proxa toolbar icon) shows the same account and the same models; it has nothing to sign in to.
+   Upload your resume in **Profile, Master resume**, check it, Confirm.
 
 ## Find jobs and create a resume
 
@@ -66,7 +75,7 @@ and flags anything in an answer that your master does not hold.
 
 ## Apply with autofill
 
-Works on any https application form, with the extension loaded. Draft answers also needs Claude.
+Works on any https application form, with the extension loaded. Draft answers also needs a connected model.
 
 1. Once, in **Profile, Application answers**, answer what a resume cannot: work authorization, sponsorship,
    relocation, start date, salary, and the voluntary self-identification questions (each stays "Decline to answer"
@@ -75,12 +84,14 @@ Works on any https application form, with the extension loaded. Draft answers al
    approved PDF, your contact details, history and answers, and opens the application form (or the posting).
 3. Open the Proxa side panel on that tab. It shows what it will fill; **View resume** opens the exact PDF. The first
    click asks Chrome to allow Proxa on https sites; Proxa reads a page only when you click.
-4. Optional: click **Draft answers**. Claude drafts the open questions on the page from your master resume only, and
+4. Optional: click **Draft answers**. Your default model (or the backup) drafts the open questions on the page from your master resume only, and
    each draft goes through the truthfulness check. A flagged draft cannot be kept until you rewrite it.
 5. Click **Fill this tab**. Proxa checks the page is the job's form (or names the job's company), fills only empty
    fields, picks an option only when exactly one matches, never ticks a checkbox, attaches the resume, outlines what it
    filled, and lists what it left for you.
 6. Answer the rest yourself, check every field, and press Submit yourself. Proxa never submits.
+7. Back in Proxa, the resume's Agent session shows what the side panel did with it: the fill, the drafted answers and
+   your "I submitted it", in the same log.
 
 ## Send a job from any page
 
@@ -110,9 +121,9 @@ nothing. **Download CSV** exports the list.
 | Path | What |
 |---|---|
 | `proxa-web/` | The product: landing page, app (`app/index.html`, `js/app.js`), core logic (`js/core/`) |
-| `proxa-web/js/core/` | Pure modules shared with the tests: check (`trace.js`), gate (`gate.js`), policy (`policy.js`), loop (`agent.js`), matching (`criteria.js`), skill overlap (`match.js`, `skills.js`), tracker (`tracker.js`), job ranking (`feed.js`), agent sessions and Home (`session.js`), session chat (`copilot.js`), master (`master.js`), renderer (`render.js`), resume PDF (`pdf.js`), autofill handoff (`handoff.js`) |
-| `proxa-extension/` | Chrome extension: passes Claude requests from the app to the connector, reads a job posting (`job.js`) and fills application forms (`fill.js`) on your click, in the side panel. Keeps byte-for-byte copies of the app's matching modules (`finder.js`, `core/`). No standing access to any site but the Claude API |
-| `proxa-connector/` | Native messaging host: runs your own `claude -p` with tools off |
+| `proxa-web/js/core/` | Pure modules shared with the tests: check (`trace.js`), gate (`gate.js`), policy (`policy.js`), loop (`agent.js`), matching (`criteria.js`), skill overlap (`match.js`, `skills.js`), tracker (`tracker.js`), job ranking (`feed.js`), agent sessions and Home (`session.js`), session chat (`copilot.js`), default and backup model (`models.js`), master (`master.js`), renderer (`render.js`), resume PDF (`pdf.js`), autofill handoff (`handoff.js`) |
+| `proxa-extension/` | Chrome extension: passes model requests from the app to the connector, shows the app's account and models, reads a job posting (`job.js`) and fills application forms (`fill.js`) on your click, in the side panel. Keeps byte-for-byte copies of the app's matching and model modules (`finder.js`, `core/`). No standing access to any site |
+| `proxa-connector/` | Native messaging host: runs your own Claude Code, Codex CLI or Gemini CLI, locked down, in a temporary folder |
 | `docs/CONTRACT.md` | The contract, written before the core code |
 | `tests/`, `evidence/` | Tests and saved red/green runs, E2E screenshots |
 | `eval/`, `controlled-failure/` | Evaluation and the controlled failure |
@@ -122,13 +133,16 @@ nothing. **Download CSV** exports the list.
 ## Status, 2026-12-20
 
 What ran:
-- the tests, 138 of 138;
+- the tests, 146 of 146;
 - the fixture eval: 26 cases, 21 caught, 5 known gaps missed;
 - a Playwright E2E run of the whole pipeline in local test mode (`evidence/28-e2e-c12.txt`);
 - autofill on a fixture form, and the real extension's handoff in Chromium (`evidence/11-autofill-e2e.txt`);
 - autofill everywhere with the real extension on an invented form (`evidence/15-e2e-c7.txt`);
 - the job page panel with the real extension on an invented posting, through to a resume for approval (`evidence/18-e2e-c8.txt`);
 - the tracker, including a mark from the side panel after Fill (`evidence/21-e2e-c9.txt`);
+- any local model (C13): the real app, extension and connector in Chromium, with Claude Code and Codex CLI signed in
+  and Gemini CLI absent: Gemini as default fails, Codex answers as the backup and writes a resume that passes the
+  check, then Fill, Draft answers and "I submitted it" join the same Agent session (`evidence/31-e2e-c13.txt`);
 - one dev-split live call through the connector.
 
 Not run yet, each recorded in its own file once it runs:
@@ -136,7 +150,8 @@ Not run yet, each recorded in its own file once it runs:
 - the controlled failure;
 - the stranger run;
 - Google sign-in with a real client ID;
-- autofill and Read this job on a live job site, through Chrome's permission prompt.
+- autofill and Read this job on a live job site, through Chrome's permission prompt;
+- Gemini CLI (not installed on the build machine).
 
 ## Changed since the October pitch
 
@@ -146,4 +161,4 @@ for this project.
 
 ## Credits
 
-See `SOURCES.md`. Proxa is not affiliated with Anthropic or Google.
+See `SOURCES.md`. Proxa is not affiliated with Anthropic, OpenAI or Google.

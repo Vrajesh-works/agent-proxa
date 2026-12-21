@@ -1,5 +1,6 @@
 # Installs the Proxa Connector for the current Windows user (no admin needed).
-# Registers a Chrome native messaging host so the Proxa extension can use your own Claude Code sign-in.
+# Registers a Chrome native messaging host so the Proxa extension can use the model tools you are signed in to:
+# Claude Code, Codex CLI or Gemini CLI.
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $name = 'com.proxa.connector'
@@ -14,7 +15,7 @@ $bat = Join-Path $here 'host.bat'
 
 $manifest = [ordered]@{
   name = $name
-  description = 'Proxa Connector: lets the Proxa extension use your own Claude Code sign-in'
+  description = 'Proxa Connector: lets the Proxa extension use your own Claude Code, Codex CLI or Gemini CLI sign-in'
   path = $bat
   type = 'stdio'
   allowed_origins = @("chrome-extension://$extId/")
@@ -32,7 +33,7 @@ foreach ($r in $roots) {
   Set-Item -Path $k -Value $mf
 }
 Write-Host "Proxa Connector installed for extension $extId"
-$claude = Get-Command claude -ErrorAction SilentlyContinue
-if (-not $claude) { Write-Host 'Claude Code not found. Install it (https://claude.com/claude-code), then sign in from Proxa.' }
-else { Write-Host 'Claude Code found. Restart Chrome if it was open.' }
+$found = @('claude', 'codex', 'gemini') | Where-Object { Get-Command $_ -ErrorAction SilentlyContinue }
+if (-not $found) { Write-Host 'No model tool found. Install Claude Code, Codex CLI or Gemini CLI and sign in, then connect it in Proxa, Profile, Models.' }
+else { Write-Host "Found: $($found -join ', '). Restart Chrome if it was open." }
 

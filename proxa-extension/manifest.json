@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Proxa",
-  "version": "0.9.0",
-  "description": "Connects the Proxa web app to Claude, and fills job applications on any site with your approved resume and your own profile when you click Fill. Never submits.",
+  "version": "0.10.0",
+  "description": "Fills job applications with your approved resume, using the model tools on your own computer. You always press Submit.",
   "minimum_chrome_version": "116",
   "icons": {
     "16": "icons/16.png",
@@ -15,9 +15,6 @@
     "sidePanel",
     "nativeMessaging",
     "scripting"
-  ],
-  "host_permissions": [
-    "https://api.anthropic.com/*"
   ],
   "optional_host_permissions": [
     "https://*/*"

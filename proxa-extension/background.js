@@ -1,12 +1,14 @@
-// Proxa service worker: Claude calls (your Claude Code through the Proxa Connector, or an API key), holding the
-// approved handoffs the side panel fills forms from (C6c, C7), and the synced master and pending job of the job page
-// panel (C8), and the applied marks the user makes for the tracker (C9). It reads no pages and never submits, applies or sends.
+// Proxa service worker: model calls through the Proxa Connector to the tools on this computer (C13a), the approved
+// handoffs the side panel fills forms from (C6c, C7), the synced master, account and models and the pending job of the
+// job page panel (C8, C13c), and the events the user makes with a handoff for its Agent session (C13d). It reads no
+// pages and never submits, applies or sends.
+import { PROVIDERS, cleanPrefs } from './core/models.js';
 const get = async k => (await chrome.storage.local.get(k))[k];
 
 // Only the Proxa web app may call the page ops, and only these (security review S1, 2026-12-20).
 // localhost:8080 stays on purpose: the README's local run and the stranger run use it (unpacked extension, not a store build).
 export const APP_ORIGINS = [['http://localhost:8080', '/'], ['https://proxafor.me', '/']];
-export const PAGE_OPS = new Set(['ping', 'claude', 'handoff', 'unstage', 'sync', 'forget', 'inbox', 'applied']);
+export const PAGE_OPS = new Set(['ping', 'ask', 'handoff', 'unstage', 'sync', 'forget', 'inbox', 'events']);
 // Job sites the side panel may fill, as optional host permissions the user grants in Chrome's prompt (manifest.json).
 export const ATS = ['https://boards.greenhouse.io/*', 'https://job-boards.greenhouse.io/*', 'https://jobs.lever.co/*', 'https://jobs.ashbyhq.com/*'];
 export const MAX_PDF = 2 * 1024 * 1024;
@@ -16,9 +18,8 @@ export const fromApp = sender => { try { const u = new URL(sender.url); return A
 chrome.action.onClicked.addListener(tab => chrome.sidePanel.open({ windowId: tab.windowId }));
 chrome.sidePanel.setPanelBehavior?.({ openPanelOnActionClick: true }).catch(() => {});
 
-// ---- AI providers ----
-// 'claude-code': the user's own, unmodified Claude Code via the local Proxa Connector (their Claude plan).
-// 'api-key': an Anthropic API key stored only in this extension.
+// ---- Models (C13a, C13c) ----
+// The user's own model tools (Claude Code, Codex CLI, Gemini CLI) through the local Proxa Connector, with their own plans.
 const HOST = 'com.proxa.connector';
 const native = (op, payload = {}) => new Promise((res, rej) => {
   chrome.runtime.sendNativeMessage(HOST, { op, payload }, r => {
@@ -26,38 +27,31 @@ const native = (op, payload = {}) => new Promise((res, rej) => {
     r?.ok ? res(r.data) : rej(new Error(r?.error || 'Connector error'));
   });
 });
-async function providerStatus() {
-  const provider = (await get('provider')) || 'claude-code';
-  const hasKey = !!(await get('apiKey'));
-  let cc = { connector: false };
-  try { cc = { connector: true, ...(await native('status')) }; } catch (e) { cc.error = e.message; }
-  const ready = provider === 'api-key' ? hasKey : !!(cc.installed && cc.loggedIn);
-  return { provider, ready, hasKey, claudeCode: cc, model: (await get('ccModel')) || 'sonnet' };
+async function modelStatus() {
+  const models = (await get('synced'))?.models || cleanPrefs(undefined);
+  let tools = {}, connector = '', error = '';
+  try { ({ connector, ...tools } = await native('status')); } catch (e) { error = e.message; }
+  // A connector from before C13 answers for Claude Code only, without per-tool status: it must be installed again.
+  if (connector && !tools.claude) { connector = ''; tools = {}; error = 'The Proxa Connector on this computer is out of date. Run proxa-connector/install.ps1 (Windows) or install.sh (Mac) again from this version of Proxa, then restart Chrome.'; }
+  const ready = models.connected.some(p => tools[p]?.installed && tools[p]?.loggedIn);
+  return { connector, error, tools, models, ready };
 }
 let statusCache = null, statusAt = 0;
 async function cachedStatus(force) {
   if (!force && statusCache && Date.now() - statusAt < 60000) return statusCache;
-  statusCache = await providerStatus(); statusAt = Date.now(); return statusCache;
+  statusCache = await modelStatus(); statusAt = Date.now(); return statusCache;
 }
 
 // The page's request is rebuilt from known fields with a capped size, never forwarded as is (security review S7).
-async function claude(req) {
-  const body = { model: String(req.model || 'claude-sonnet-5-5'), max_tokens: Math.min(Number(req.max_tokens) || 4000, 8000), system: String(req.system || ''), messages: [{ role: 'user', content: String(req.messages?.[0]?.content || '') }] };
-  const provider = (await get('provider')) || 'claude-code';
-  if (provider === 'claude-code') {
-    const r = await native('ask', { system: body.system, user: body.messages?.[0]?.content || '', model: (await get('ccModel')) || 'sonnet' });
-    return { text: r.text };
-  }
-  const key = await get('apiKey');
-  if (!key) throw new Error('No API key in the Proxa extension. Open the Proxa side panel and add one.');
-  const r = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
-    body: JSON.stringify(body),
-  });
-  const j = await r.json();
-  if (!r.ok) throw new Error(j?.error?.message || `Claude error ${r.status}`);
-  return { text: j.content.map(c => c.text || '').join('') };
+export function cleanAsk(r) {
+  const p = PROVIDERS[r?.provider];
+  if (!p) throw new Error('Unknown provider');
+  return { provider: r.provider, model: p.models.includes(r.model) ? r.model : p.models[0], system: String(r.system ?? '').slice(0, 20000),
+    user: String(r.user ?? '').slice(0, 200000), max_tokens: Math.min(Number(r.max_tokens) || 4000, 8000) };
+}
+async function ask(req) {
+  const { provider, model, system, user } = cleanAsk(req);
+  return { text: (await native('ask', { provider, model, system, user })).text };
 }
 
 // ---- Autofill handoffs (C6c) ----
@@ -120,7 +114,7 @@ async function handoff(r) {
   const rec = {
     jobId: cap(r.jobId, 200), company: cap(r.company, 120), title: cap(r.title, 200), formUrl: onAts(r.formUrl) ? cap(r.formUrl, 500) : '',
     fields: Object.fromEntries(FIELDS.map(k => [k, cap(r.fields?.[k])])), resumeHash: cap(r.resumeHash, 64), validUntil: r.validUntil,
-    pdf: { name: cap(r.pdf.name, 120).replace(/[^\w .()-]/g, '') || 'resume.pdf', base64: r.pdf.base64, sha256: cap(r.pdf.sha256, 64) }, at: Date.now(),
+    pdf: { name: cap(r.pdf.name, 120).replace(/[^\w .()-]/g, '') || 'resume.pdf', base64: r.pdf.base64, sha256: cap(r.pdf.sha256, 64) }, at: Date.now(), sessionId: cap(r.sessionId, 100),
     profile: cleanProfile(r.profile), facts: cleanFacts(r.facts), bannedWords: cap(r.bannedWords, 2000),
   };
   const fills = live(await get('fills'));
@@ -148,7 +142,8 @@ export function cleanSync(p, app) {
     ...Object.fromEntries(NUM_KEYS.filter(k => typeof c[k] === 'number' && Number.isFinite(c[k])).map(k => [k, c[k]])),
     ...Object.fromEntries(BOOL_KEYS.filter(k => typeof c[k] === 'boolean').map(k => [k, c[k]])),
   };
-  return { master: cleanFacts({ master: p.master }).master, criteria, bannedWords: cap(p.bannedWords, 2000), app: cap(app, 200), at: Date.now() };
+  const account = { name: cap(p.account?.name, 200), email: cap(p.account?.email, 200) };
+  return { master: cleanFacts({ master: p.master }).master, criteria, bannedWords: cap(p.bannedWords, 2000), account, models: cleanPrefs(p.models), app: cap(app, 200), at: Date.now() };
 }
 // One pending job at a time, gone after an hour: the side panel stages it, the app takes it at #/inbox.
 export const INBOX_MS = 3600e3;
@@ -170,7 +165,7 @@ async function sync(p, sender) {
   await chrome.storage.local.set({ synced: s });
   return true;
 }
-async function forget() { await chrome.storage.local.remove(['synced', 'inbox', 'marks']); return true; }
+async function forget() { statusCache = null; await chrome.storage.local.remove(['synced', 'inbox', 'events']); return true; }
 async function inbox() {
   const j = await get('inbox');
   await chrome.storage.local.remove('inbox');
@@ -185,36 +180,40 @@ async function stageJob({ job }) {
   return { app: s.app };
 }
 
-// ---- Applied marks (C9c) ----
-// The user's own statement, made in the side panel after Fill: "I submitted it". Never inferred from a page. Kept until
-// the app takes them (page op applied): the latest per job, at most 100, none older than 30 days.
-export const APPLIED_MS = 30 * DAY, MAX_MARKS = 100;
-export const takeMarks = (marks, now = Date.now()) => (Array.isArray(marks) ? marks : [])
-  .filter(m => typeof m?.jobId === 'string' && m.jobId && Number.isFinite(m.at) && now - m.at <= APPLIED_MS).map(m => ({ jobId: m.jobId.slice(0, 200), at: m.at }));
-export function addMark(marks, jobId, now = Date.now()) {
-  if (typeof jobId !== 'string' || !jobId) throw new Error('no job');
-  const id = jobId.slice(0, 200);
-  return [...takeMarks(marks, now).filter(m => m.jobId !== id), { jobId: id, at: now }].slice(-MAX_MARKS);
+// ---- Events for the Agent session (C13d) ----
+// What the user did with a handoff in the side panel: fill, draft, and the user's own "I submitted it" (applied, C9c),
+// never inferred from a page. Kept until the app takes them: at most 200, none older than 30 days, one applied per job.
+export const EVENTS_MS = 30 * DAY, MAX_EVENTS = 200, EVENT_KINDS = ['fill', 'draft', 'applied'];
+const cleanEvent = e => ({ jobId: e.jobId.slice(0, 200), sessionId: cap(e.sessionId, 100), kind: e.kind, text: cap(e.text, 500), at: e.at });
+export const takeEvents = (events, now = Date.now()) => (Array.isArray(events) ? events : [])
+  .filter(e => typeof e?.jobId === 'string' && e.jobId && EVENT_KINDS.includes(e.kind) && Number.isFinite(e.at) && now - e.at <= EVENTS_MS).map(cleanEvent);
+export function addEvent(events, e, now = Date.now()) {
+  if (typeof e?.jobId !== 'string' || !e.jobId) throw new Error('no job');
+  if (!EVENT_KINDS.includes(e.kind)) throw new Error('unknown kind');
+  const ev = cleanEvent({ ...e, at: now });
+  const kept = takeEvents(events, now).filter(x => !(ev.kind === 'applied' && x.kind === 'applied' && x.jobId === ev.jobId));
+  return [...kept, ev].slice(-MAX_EVENTS);
 }
-async function markApplied({ jobId }) { await chrome.storage.local.set({ marks: addMark(await get('marks'), jobId) }); return true; }
-async function applied() { const m = takeMarks(await get('marks')); await chrome.storage.local.remove('marks'); return m; }
+async function logEvent(e) { await chrome.storage.local.set({ events: addEvent(await get('events'), e) }); return true; }
+async function events() { const e = takeEvents(await get('events')); await chrome.storage.local.remove('events'); return e; }
 
 const ops = {
-  ping: async () => { const s = await cachedStatus(); return { version: chrome.runtime.getManifest().version, ready: s.ready, provider: s.provider, account: s.claudeCode.email || '', plan: s.claudeCode.plan || '' }; },
-  claude,
+  ping: async () => {
+    const s = await cachedStatus();
+    return { version: chrome.runtime.getManifest().version, connector: s.connector, error: s.error, tools: s.tools };
+  },
+  ask,
   handoff,
   unstage,
   sync,
   forget,
   inbox,
-  applied,
+  events,
   // Side panel only:
   stageJob,
-  markApplied,
+  logEvent,
   status: () => cachedStatus(true),
-  setProvider: async ({ provider, model }) => { if (!['claude-code', 'api-key'].includes(provider)) throw new Error('Unknown provider'); await chrome.storage.local.set({ provider, ...(model ? { ccModel: model } : {}) }); return cachedStatus(true); },
-  claudeLogin: () => native('login'),
-  setKey: async ({ key }) => { await chrome.storage.local.set({ apiKey: key }); statusCache = null; return true; },
+  login: async ({ provider }) => { if (!PROVIDERS[provider]) throw new Error('Unknown provider'); return native('login', { provider }); },
 };
 // The extension's own pages (the side panel, also when opened as a tab) may use every op; Chrome sets sender.url and a
 // web page cannot make it an extension address. Anything else: only the Proxa app's content script, only page ops.

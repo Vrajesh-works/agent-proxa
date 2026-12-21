@@ -25,7 +25,7 @@ export const jobsAll = async () => ((await tx('jobs', 'readonly', s => s.getAll(
 export const jobGet = id => tx('jobs', 'readonly', s => s.get(id));
 export const jobPut = j => tx('jobs', 'readwrite', s => s.put(j));
 
-export const DEFAULT_SETTINGS = { provider: 'claude', fabricate: false, bannedWords: 'spearheaded, leveraged, utilized, synergized, robust, seamless' };
+export const DEFAULT_SETTINGS = { provider: 'local', fabricate: false, bannedWords: 'spearheaded, leveraged, utilized, synergized, robust, seamless' };
 export const getSettings = async () => ({ ...DEFAULT_SETTINGS, ...(await kvGet('settings', {})) });
 
 // Deletes this account's whole database: master, uploads' text, jobs, decisions and run logs.

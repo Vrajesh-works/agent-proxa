@@ -51,3 +51,17 @@ export function homeQueue(jobs, now = Date.now()) {
   }
   return items.sort((a, b) => b.at - a.at);
 }
+
+// C13d: what the user did in the extension with a handoff (fill, draft, applied), appended to the session the handoff
+// came from, or the job's latest if that one is gone. Unknown jobs are ignored. Returns only the jobs that changed.
+export function logEvents(jobs, events) {
+  const byId = new Map(jobs.map(j => [j.id, j])), changed = new Map();
+  for (const e of [...(events || [])].sort((a, b) => a.at - b.at)) {
+    const job = changed.get(e.jobId) || byId.get(e.jobId);
+    if (!job) continue;
+    const s = job.sessions?.find(x => x.id === e.sessionId) || latest(job)
+      || addStep(newSession({ provider: job.provider || '', now: e.at }), 'note', 'This job was made before sessions were recorded; only its result was kept.', null, e.at);
+    changed.set(job.id, withSession(job, addStep(s, e.kind, e.text, null, e.at)));
+  }
+  return [...changed.values()];
+}

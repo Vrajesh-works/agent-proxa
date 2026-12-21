@@ -128,3 +128,30 @@ Defects found while taking these, and fixed before the commit that added them:
 - The tracker card's "Resume approved" link with its date wrapped; it is now "View resume".
 - The sign-in page still described the old automatic loop; it now describes picking a job.
 
+
+## C13: any local model, one account, one session
+
+Run by Claude on 2026-12-20 with `models-e2e.mjs` (log: `../31-e2e-c13.txt`): the real app, the real unpacked extension and
+the real Proxa Connector in Chromium, calling the model tools installed on the build machine. Claude Code and Codex CLI
+were signed in; Gemini CLI was not installed, so with Gemini as the default every call fell back to Codex (ChatGPT). The
+script points Chromium's own native-host key (HKCU\Software\Chromium) at this repo's connector for the run and puts the old
+value back; Google Chrome's key is not touched. Screens show plans, never an email.
+
+| File | What it shows |
+|---|---|
+| e2e-60-models-connect.png | C13b: Profile, Models in test mode; + Connect a model lists ChatGPT (found on this computer) and Gemini (not installed) |
+| e2e-61-models.png, e2e-66-models-dark.png | C13a, C13b: Gemini default (not found), ChatGPT backup and Claude, each with its status and its lock stated |
+| e2e-67-models-mobile.png | C13b: the same on a phone |
+| e2e-62-sidepanel-account.png | C13c: the side panel shows the app's account and models; no sign-in, API key or model picker of its own |
+| e2e-63-agent-fallback.png | C13b: the session asks Gemini, records its failure, and records ChatGPT's answer |
+| e2e-64-sidepanel-filled.png | C13d: Fill, two drafted answers (by the backup), and "I submitted it" |
+| e2e-65-agent-same-session.png | C13d: back in the app, the fill, the drafts and the submission are steps in the same session; the job is Applied |
+
+Defects found while taking these, and fixed before the commit that added them:
+- Coming back to the app after filling a form did not show the new steps: the events were taken only when the app
+  loaded, and the open session was not redrawn. Now they are taken when the Proxa tab is shown again, and the page redraws.
+- The Models header buttons dropped below the long lead text; they now sit beside it.
+- On a phone the test mode banner squeezed its text beside its button; the button now wraps below. The Profile section
+  strip now scrolls the open section into view.
+- The side panel said "Ready enterprise plan" and left a dangling "then" before Check again.
+- A failed default read "computer.)," with the tool's full stop inside the parenthesis.

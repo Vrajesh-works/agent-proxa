@@ -95,7 +95,7 @@ try {
     const query = chrome.tabs.query.bind(chrome.tabs);
     chrome.tabs.query = () => query({ url: ['https://*.acme-fixture.test/*', 'https://*.initech-fixture.test/*', 'https://*.lookalike-fixture.test/*'] });
     const sendMessage = chrome.runtime.sendMessage.bind(chrome.runtime);
-    chrome.runtime.sendMessage = m => (m?.op === 'claude' ? Promise.resolve({ ok: true, data: { text: reply } }) : sendMessage(m));
+    chrome.runtime.sendMessage = m => (m?.op === 'ask' ? Promise.resolve({ ok: true, data: { text: reply } }) : sendMessage(m));
   }, REPLY);
   await panel.waitForSelector('[data-draft="0"]');
   log('panel card:', (await panel.locator('.job').first().innerText()).replace(/\s+/g, ' '));

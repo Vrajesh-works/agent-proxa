@@ -10,19 +10,9 @@
 <p class="k">Autofill</p>
 <section class="box" id="fill" aria-labelledby="fill-h"><h2 id="fill-h"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.5"><path stroke-linejoin="round" d="M8.5 18.5L8.5 13.5M10.5 15.375L8.5 13.5L6.5 15.375"/><path d="M13 2.2627V5.0003C13 7.35732 13 8.53583 13.7322 9.26806C14.4645 10.0003 15.643 10.0003 18 10.0003H21.58"/><path stroke-linejoin="round" d="M3.17139 3.17157C4.34296 2 6.23851 2 10.0296 2C11.5546 2 12.3173 2.00011 13.0093 2.26562C13.7012 2.53114 14.2651 3.03857 15.3929 4.05365L19.3516 7.61621C20.6558 8.78998 21.3078 9.3774 21.6538 10.1543C21.9998 10.9312 22 11.8079 22 13.5625V14C22 17.7712 22 19.6566 20.8284 20.8281C19.6569 21.9997 17.7712 22 14 22L9.9969 21.9997C6.22761 21.9997 4.34284 21.9997 3.17157 20.8284C2 19.6569 2 17.7712 2 14V9.9982C2 6.22817 2 4.34296 3.17139 3.17157Z"/></g></svg>Approved resumes</h2><div id="fl" class="mut">Loading...</div><div id="fill-st" role="status"></div></section>
 
-<p class="k">Connection</p>
-<p class="mut">Choose how Proxa talks to Claude.</p>
-
-<section class="card" id="c-cc" aria-labelledby="cc-h"><div class="head"><span class="pick" aria-hidden="true"></span><h2 id="cc-h">Use my Claude plan</h2><span class="now">In use</span></div>
-<p>Through Claude Code on this computer. No API key. You sign in on Anthropic's page; Proxa never sees it.</p>
-<div id="cc-st" class="mut" role="status">Checking...</div>
-<div id="cc-act"></div>
-<label class="mut" for="ccm">Model</label><select id="ccm"><option value="sonnet">Sonnet (recommended)</option><option value="opus">Opus</option><option value="haiku">Haiku (fastest)</option></select></section>
-
-<section class="card" id="c-key" aria-labelledby="key-h"><div class="head"><span class="pick" aria-hidden="true"></span><h2 id="key-h">Use an API key</h2><span class="now">In use</span></div>
-<p>Pay as you go through the Anthropic Console. Stored only in this extension.</p>
-<input id="k" type="password" placeholder="sk-ant-..." aria-label="Anthropic API key" autocomplete="off" spellcheck="false"><button id="s">Save key</button><div id="key-st" class="mut" role="status"></div></section>
+<p class="k">Account and models</p>
+<section class="box" id="acct" aria-labelledby="acct-h"><h2 id="acct-h"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.5"><circle cx="12" cy="6" r="4"/><ellipse cx="12" cy="17" rx="7" ry="4"/></g></svg>Same as in Proxa</h2><div id="ac" role="status"><p class="mut">Checking...</p></div></section>
 
 <a class="open" id="o" href="https://proxafor.me/app/" target="_blank" rel="noopener">Open the Proxa app<svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M6 18L18 6M18 15V6H9"/></svg></a>
-<p class="fine">Proxa reads a page only when you click Read this job, and fills forms only when you click Fill. You press Submit.</p>
+<p class="fine">Proxa reads a page only when you click Read this job, and fills forms only when you click Fill. Models run on this computer. You press Submit.</p>
 <script src="fill.js"></script><script src="job.js"></script><script type="module" src="sidepanel.js"></script></body></html>

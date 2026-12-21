@@ -3,7 +3,7 @@
 // Every resume waits for a human decision bound to the exact HTML shown (core/gate.js); Download and autofill work only
 // while that approval is valid. Proxa never submits an application.
 import * as db from './db.js';
-import { connection, ask } from './claude.js';
+import { connection, ask } from './ai.js';
 import { icon, hydrateIcons } from './icons.js';
 import { symbol, lockup } from './brand.js';
 import * as auth from './auth.js';
@@ -15,7 +15,8 @@ import { tailorOne, parseTailored } from './core/agent.js';
 import { fit } from './core/match.js';
 import { rankFeed } from './core/feed.js';
 import { copilotPrompt, checkReply } from './core/copilot.js';
-import { newSession, addStep, addChat, withSession, latest, agentList, homeQueue } from './core/session.js';
+import { newSession, addStep, addChat, withSession, latest, agentList, homeQueue, logEvents } from './core/session.js';
+import { PROVIDERS, MODEL_NAMES, cleanPrefs, label } from './core/models.js';
 import { STAGES, stageOf, moveTo, setNotes, board, summary, toCsv, applyMarks, localDay } from './core/tracker.js';
 import { normalizeMaster, masterPrompt } from './core/master.js';
 import { checkMasterSource } from './core/trace.js';
@@ -64,26 +65,38 @@ async function syncExt() {
   if (!conn.extension) return;
   const m = await getMaster();
   if (!m) return forgetExt();
-  await bridge.call('sync', { master: m, criteria: await getCriteria(), bannedWords: (await db.getSettings()).bannedWords }, 5000).catch(() => {});
+  const s = await db.getSettings(), u = auth.current();
+  await bridge.call('sync', { master: m, criteria: await getCriteria(), bannedWords: s.bannedWords, account: { name: u?.name || '', email: u?.email || '' }, models: cleanPrefs(s.models) }, 5000).catch(() => {});
 }
-// C9c: "I submitted it" marks the user made in the side panel move those approved jobs to Applied.
-async function takeMarks() {
+// C13d: what the user did in the side panel with a handoff (fill, draft, "I submitted it") joins that job's Agent
+// session; "I submitted it" also moves an approved job to Applied (C9c).
+let taking = null;   // one take at a time, so two quick triggers never log an event twice
+const takeEvents = () => (taking ||= takeEventsNow().finally(() => { taking = null; }));
+async function takeEventsNow() {
   if (!conn.extension) return 0;
-  const marks = await bridge.call('applied', {}, 5000).catch(() => []);
-  const changed = applyMarks(await db.jobsAll(), marks);
-  for (const j of changed) { const s = latest(j); await db.jobPut(s ? withSession(j, addStep(s, 'stage', 'You marked it as submitted in the extension: Applied')) : j); }
-  if (changed.length) toast(`${changed.length === 1 ? `${changed[0].title} at ${changed[0].company} is` : `${changed.length} jobs are`} now Applied, from the extension`);
-  return changed.length;
+  const events = await bridge.call('events', {}, 5000).catch(() => []);
+  if (!events?.length) return 0;
+  const jobs = await db.jobsAll(), logged = new Map(logEvents(jobs, events).map(j => [j.id, j]));
+  const moved = applyMarks(jobs.map(j => logged.get(j.id) || j), events.filter(e => e.kind === 'applied'));
+  for (const j of moved) logged.set(j.id, j);
+  for (const j of logged.values()) await db.jobPut(j);
+  if (moved.length) toast(`${moved.length === 1 ? `${moved[0].title} at ${moved[0].company} is` : `${moved.length} jobs are`} now Applied, from the extension`);
+  return logged.size;
 }
 const signOut = async () => { await forgetExt(); auth.signOut(); toast('Signed out'); showAuth(); };
 
 let conn = { ready: false };
 async function refreshConn() {
   conn = await connection();
-  const [dot, label, sub] = conn.replay ? ['warn', 'Replay model', 'Seeded, not Claude']
-    : conn.ready ? ['ok', conn.provider === 'api-key' ? 'Claude API key' : 'Claude plan', conn.plan ? `${conn.plan} plan` : 'Connected']
-    : conn.extension ? ['warn', 'Not signed in', 'Open the extension'] : ['bad', 'No model connected', 'Install the extension'];
-  $('#conn').innerHTML = `<span class="dot ${dot}"></span><div class="grow"><b>${esc(label)}</b><span>${esc(sub)}</span></div>`;
+  const { prefs } = conn, def = prefs?.default, back = prefs?.backup;
+  const [dot, name, sub] = conn.replay ? ['warn', 'Replay model', 'Test mode, not a real model']
+    : !conn.extension ? ['bad', 'No model connected', 'Install the extension']
+    : !conn.connector ? ['bad', 'No connector', 'Install the connector']
+    : !def ? ['bad', 'No model connected', 'Connect one in Profile']
+    : conn.usable(def) ? ['ok', label(def), back ? `Default, backup ${label(back)}` : 'Default model']
+    : back && conn.usable(back) ? ['warn', label(back), `Backup: ${label(def)} not ready`]
+    : ['warn', `${label(def)} not ready`, 'Open Profile, Models'];
+  $('#conn').innerHTML = `<span class="dot ${dot}"></span><div class="grow"><b>${esc(name)}</b><span>${esc(sub)}</span></div>`;
   return conn;
 }
 async function counts() {
@@ -102,7 +115,7 @@ async function home() {
   const setup = [
     [!!m, 'Add your master resume', 'Every resume is built only from it', '#/profile/master'],
     [!!conn.extension, 'Install the Proxa extension', 'It connects your model and fills application forms', '#/profile/models'],
-    [conn.ready, 'Connect a model', 'Your own Claude through the extension and the local connector', '#/profile/models'],
+    [conn.ready, 'Connect a model', 'Claude, ChatGPT or Gemini on your computer, through the extension and the local connector', '#/profile/models'],
   ].filter(([ok]) => !ok);
   const tiles = [['Matches', found?.jobs.length || 0, 'target', '#/jobs'], ['To review', all.filter(j => statusOf(j) === 'ready').length, 'file', '#/agent'], ['To apply', sum.approved, 'autofill', '#/tracker'],
     ['Applied', sum.applied, 'calendar', '#/tracker'], ['Interviewing', sum.interviewing, 'users', '#/tracker'], ['Offers', sum.offer, 'award', '#/tracker']];
@@ -193,27 +206,31 @@ async function saveCriteriaForm() {
 /* ---------------- agent sessions (C12c) ---------------- */
 // Create resume: one session on the job record. Every step is appended as it happens and the open session page redraws.
 const onSession = id => location.hash === sessionHref(id);
-const modelName = p => (p === 'replay' ? 'the Replay model' : 'Claude');
-const cap1 = t => t.charAt(0).toUpperCase() + t.slice(1);
+const modelName = s => (s.provider === 'replay' ? 'the Replay model' : `your default model (${label(cleanPrefs(s.models).default) || 'none'})`);
+const sessionProvider = s => (s.provider === 'replay' ? 'replay' : cleanPrefs(s.models).default);
 async function createResume(id) {
   if (live.has(id)) return;
   const master = await getMaster(), s = await db.getSettings();
   if (!master) { toast('Add your master resume first', 'err'); return; }
   live.add(id);
   const job = await db.jobGet(id);
-  let session = newSession({ provider: s.provider }), pending = Promise.resolve();
+  let session = newSession({ provider: sessionProvider(s) }), pending = Promise.resolve();
   // Steps land in memory at once and are written one after another, so two quick steps never overwrite each other.
   const persist = () => { pending = pending.then(async () => { const fresh = await db.jobGet(id); await db.jobPut(withSession(fresh, session)); if (onSession(id)) agentSession(id); }).catch(() => {}); return pending; };
   const step = (kind, text, data) => { session = addStep(session, kind, text, data); return persist(); };
-  const f = fit(job, master, await getCriteria()), model = modelName(s.provider);
+  const f = fit(job, master, await getCriteria()), model = modelName(s);
+  let answeredBy = '';
   step('job', `Started for ${job.title} at ${job.company}`);
   step('fit', f.score === null ? 'The posting names none of the listed skills.' : `Skill overlap ${f.score}%: ${f.matched.join(', ') || 'none'} in your master.${f.missing.length ? ` ${f.missing.join(', ')} not in your master, so they stay out of the resume.` : ''}`);
   let calls = 0;
   const logged = async req => {
     calls++;
-    step('ask', calls === 1 ? `Asked ${model} to write the resume from your master resume` : `Asked ${model} for one repair`, { system: req.system, user: req.user });
-    const text = String(await ask(req));
-    step('reply', `${cap1(model)} answered (${text.length.toLocaleString()} characters)`, { text });
+    const asked = calls === 1 ? model : answeredBy === 'replay' ? 'the Replay model' : label(answeredBy) || model;
+    step('ask', calls === 1 ? `Asked ${asked} to write the resume from your master resume` : `Asked ${asked} for one repair`, { system: req.system, user: req.user });
+    const r = await ask(req), text = String(r.text);
+    for (const e of r.errors) step('error', `${label(e.provider)} failed (${e.message.replace(/\.$/, '')}), so the same request went to your backup`);
+    answeredBy ||= r.provider;
+    step('reply', `${r.provider === 'replay' ? 'The Replay model' : label(r.provider)} answered (${text.length.toLocaleString()} characters)`, { text });
     return text;
   };
   let rec;
@@ -223,7 +240,7 @@ async function createResume(id) {
     if (r.repairError) step('error', `The repair call failed (${r.repairError.message}), so the first draft is kept`);
     step('check', r.status === 'ready' ? 'Truthfulness check passed: every line traces to your master resume' : `Truthfulness check: ${r.problems.length} problem${r.problems.length > 1 ? 's' : ''} remain`, r.problems.length ? { problems: r.problems } : null);
     step(r.status, r.status === 'ready' ? 'Resume ready for your review' : 'The resume still fails the check, so it cannot be approved. Try again or refuse it.');
-    rec = { status: r.status, reason: '', tailored: r.tailored, raw: r.raw, problems: r.problems, matched: f.matched, repaired: r.firstProblems, provider: s.provider };
+    rec = { status: r.status, reason: '', tailored: r.tailored, raw: r.raw, problems: r.problems, matched: f.matched, repaired: r.firstProblems, provider: answeredBy || sessionProvider(s) };
   } catch (e) {
     step('error', `Stopped: ${e.message}`);
     rec = { status: job.tailored ? job.status : 'new', reason: `not tailored: ${e.message}` };
@@ -254,8 +271,8 @@ async function agentPage() {
 }
 
 const STATUS_NEW = { new: ['No resume yet', 'c-queued'] };
-const STEP_ICON = { job: 'briefcase', fit: 'target', ask: 'message', reply: 'read', repair: 'refresh', check: 'shield', ready: 'check', 'check-failed': 'alert', error: 'alert', approve: 'check', refuse: 'x', defer: 'clock', handoff: 'autofill', stage: 'board', note: 'info', limit: 'info' };
-const STEP_TONE = { ready: 'good', approve: 'good', 'check-failed': 'bad', error: 'bad', refuse: 'bad', repair: 'warn' };
+const STEP_ICON = { job: 'briefcase', fit: 'target', ask: 'message', reply: 'read', repair: 'refresh', check: 'shield', ready: 'check', 'check-failed': 'alert', error: 'alert', approve: 'check', refuse: 'x', defer: 'clock', handoff: 'autofill', fill: 'autofill', draft: 'edit', applied: 'board', stage: 'board', note: 'info', limit: 'info' };
+const STEP_TONE = { ready: 'good', approve: 'good', applied: 'good', 'check-failed': 'bad', error: 'bad', refuse: 'bad', repair: 'warn' };
 const stepData = d => {
   if (!d) return '';
   const parts = [];
@@ -290,7 +307,7 @@ const chatNote = c => {
 function chatHtml(id, s, ctx) {
   const thread = s?.chat || [];
   const msgs = thread.map((m, i) => m.role === 'user' ? `<div class="ch-msg me">${richText(m.text)}</div>`
-    : `<div class="ch-msg">${richText(m.text)}${chatNote(checkReply(m.text, ctx.master, { job: ctx.job, fit: ctx.fit, question: thread[i - 1]?.text || '', bannedWords: ctx.bannedWords }))}${s.provider === 'replay' ? '<span class="ch-by">Replay model, a seeded stand-in, not Claude</span>' : ''}</div>`).join('');
+    : `<div class="ch-msg">${richText(m.text)}${chatNote(checkReply(m.text, ctx.master, { job: ctx.job, fit: ctx.fit, question: thread[i - 1]?.text || '', bannedWords: ctx.bannedWords }))}${s.provider === 'replay' ? '<span class="ch-by">Replay model, a seeded stand-in, not a real model</span>' : ''}</div>`).join('');
   return `<div class="card ch"><div class="ch-log" id="ch-log" aria-live="polite">${msgs || `<div class="ch-empty"><p>Ask about this job and your resume. Answers come from your master resume and this posting, and are checked against them.</p><div class="ch-sugg">${CHAT_ASK.map(q => `<button class="chip" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div></div>`}${chatBusy.has(id) ? '<div class="ch-msg wait"><span class="spin"></span>Thinking</div>' : ''}</div>
     <form class="ch-f" id="ch-f"><textarea id="ch-q" rows="2" maxlength="2000" placeholder="Ask about this job or your resume" aria-label="Your question" ${ctx.master ? '' : 'disabled'}></textarea><button class="btn pri" id="ch-send" aria-label="Send" ${chatBusy.has(id) || !ctx.master ? 'disabled' : ''}>${icon('right')}</button></form>
     <p class="ch-foot">Advice only: it cannot approve, apply or change anything.</p></div>`;
@@ -299,13 +316,13 @@ async function askChat(id, question) {
   question = String(question || '').trim(); if (!question || chatBusy.has(id)) return;
   const master = await getMaster(), st = await db.getSettings(); if (!master) return;
   let job = await db.jobGet(id);
-  let s = latest(job) || addStep(newSession({ provider: st.provider }), 'note', 'Chat started on a job made before sessions were recorded.');
+  let s = latest(job) || addStep(newSession({ provider: sessionProvider(st) }), 'note', 'Chat started on a job made before sessions were recorded.');
   const history = (s.chat || []).map(m => ({ role: m.role, text: m.text }));
   const save = async () => { job = withSession(await db.jobGet(id), s); await db.jobPut(job); };
   s = addChat(s, 'user', question); chatBusy.add(id); await save(); if (onSession(id)) agentSession(id);
   try {
     const f = fit(job, master, await getCriteria());
-    const text = String(await ask(copilotPrompt({ question, history, master, job, fit: f, bannedWords: st.bannedWords })) || '').trim();
+    const text = String((await ask(copilotPrompt({ question, history, master, job, fit: f, bannedWords: st.bannedWords }))).text || '').trim();
     s = addChat(s, 'copilot', text);
   } catch (e) { toast(e.message, 'err'); }
   chatBusy.delete(id);
@@ -364,7 +381,7 @@ async function agentSession(id) {
   const checkCard = () => !job.tailored ? '' : `<div class="card"><div class="card-h"><h3>Truthfulness check</h3><span class="chip ${problems.length ? 'c-rejected' : 'c-offer'}">${problems.length ? `${problems.length} problem${problems.length > 1 ? 's' : ''}` : 'Passed'}</span></div><div class="card-b">
     ${problems.length ? problems.map(p => `<div class="rule"><span class="st no">${icon('x')}</span><div class="grow"><b>${esc(p.rule)}</b> <span class="muted">${esc(p.where)}</span>${p.detail ? `<div class="t2">${esc(p.detail)}</div>` : ''}</div></div>`).join('')
       : `<div class="rule"><span class="st ok">${icon('check')}</span><div class="grow">Every line traces to a line of your master resume, with no new numbers, tools or skills, no dashes and no banned words.</div></div>`}
-    ${job.provider === 'replay' ? `<p class="hint">Written by the Replay model, a seeded stand-in, not Claude.</p>` : ''}</div></div>`;
+    <p class="hint">${job.provider === 'replay' ? 'Written by the Replay model, a seeded stand-in, not a real model.' : PROVIDERS[job.provider] ? `Written by ${esc(label(job.provider))} (${esc(PROVIDERS[job.provider].cli)}).` : ''}</p></div></div>`;
   const sources = () => {
     const rows = [];
     for (const [kind, list] of [['experience', master.experience], ['projects', master.projects]]) for (const e of job.tailored[kind] || []) {
@@ -445,7 +462,7 @@ async function agentSession(id) {
     const c = await current();
     try {
       const rec = await handoff({ ...c, decision: c.job.decision, pdf: resumePdf(c.master, c.job.tailored), answers: await db.kvGet('answers', {}), bannedWords: (await db.getSettings()).bannedWords });
-      await bridge.call('handoff', rec, 10000);
+      await bridge.call('handoff', { ...rec, sessionId: latest(c.job)?.id || '' }, 10000);
       const target = rec.formUrl || safeUrl(c.job.url);
       if (target) window.open(target, '_blank', 'noopener');
       await logAction(id, 'handoff', `Sent this resume to the extension${target ? ' and opened the application page' : ''}. Click Fill in the side panel, then press Submit yourself.`);
@@ -553,7 +570,7 @@ async function master() {
     ${saved ? `<div class="flex"><button class="btn" id="m-edit">${icon('edit')}Edit</button><button class="btn pri" id="m-new">${icon('upload')}Upload a new resume</button></div>` : ''}</div>
   ${saved ? masterView(saved) : ''}
   <div class="card" id="uploader" ${saved ? 'hidden' : ''} style="${saved ? 'margin-top:16px' : ''}"><div class="card-h"><h3>Upload your resume</h3></div><div class="card-b">
-    <p class="t2" style="font-size:13px;margin-bottom:12px">PDF, DOCX or TXT. The file is read in this browser and not stored; Proxa keeps only its text. Claude copies the facts into a structured master, then you check it.</p>
+    <p class="t2" style="font-size:13px;margin-bottom:12px">PDF, DOCX or TXT. The file is read in this browser and not stored; Proxa keeps only its text. Your model copies the facts into a structured master, then you check it.</p>
     <input type="file" id="m-file" accept=".pdf,.docx,.txt,.md,application/pdf,text/plain" aria-label="Resume file">
     <label class="f" for="m-text">Or paste the text</label><textarea id="m-text" rows="8" placeholder="Paste your resume here"></textarea>
     <div class="flex wrapf" style="margin-top:14px"><button class="btn pri" id="m-read">${icon('read')}Read my resume</button><button class="btn ghost" id="m-sample">Paste the sample resume</button><a class="btn ghost" href="../sample/alex-rivera-resume.pdf" download>${icon('download')}Sample PDF</a><span id="m-status" class="muted" style="font-size:12.5px"></span></div>
@@ -568,9 +585,9 @@ async function master() {
       status.textContent = file ? `Reading ${file.name}` : '';
       const text = file ? await extractText(file) : $('#m-text').value.trim();
       if (text.length < 80) throw new Error('That is too little text for a resume. Upload the file or paste the full text.');
-      status.textContent = 'Asking Claude to copy the facts into your master resume';
-      const parsed = parseTailored(await ask(masterPrompt(text)));
-      if (!parsed) throw new Error('Claude did not return a resume. Try again.');
+      status.textContent = 'Asking your model to copy the facts into your master resume';
+      const r = await ask(masterPrompt(text)), parsed = parseTailored(r.text);
+      if (!parsed) throw new Error(`${r.provider === 'replay' ? 'The Replay model' : label(r.provider)} did not return a resume. Try again.`);
       await db.kvSet('draft', { master: normalizeMaster(parsed), text, fileName: file?.name || '', at: Date.now() });
       master();
     } catch (e) { toast(e.message, 'err'); status.textContent = ''; btn.disabled = false; btn.innerHTML = `${icon('read')}Read my resume`; }
@@ -594,7 +611,7 @@ function masterEditor(draft) {
   const drawProbs = () => {
     let probs = [];
     try { probs = draft.text ? checkMasterSource(fromEditable(ed), draft.text) : []; } catch { /* an invalid master is reported on confirm */ }
-    $('#mprobs').innerHTML = probs.length ? `<div class="banner warn" style="align-items:flex-start">${icon('alert')}<div class="grow"><b>${probs.length} item${probs.length > 1 ? 's are' : ' is'} not in your uploaded text.</b> Claude may have added ${probs.length > 1 ? 'them' : 'it'}. Remove ${probs.length > 1 ? 'them' : 'it'} unless true.<ul style="margin:6px 0 0;padding-left:18px">${probs.slice(0, 12).map(p => `<li>${esc(place(p.where))}: ${esc(p.rule)}${p.detail ? ' (' + esc(p.detail) + ')' : ''}</li>`).join('')}</ul></div></div>`
+    $('#mprobs').innerHTML = probs.length ? `<div class="banner warn" style="align-items:flex-start">${icon('alert')}<div class="grow"><b>${probs.length} item${probs.length > 1 ? 's are' : ' is'} not in your uploaded text.</b> The model may have added ${probs.length > 1 ? 'them' : 'it'}. Remove ${probs.length > 1 ? 'them' : 'it'} unless true.<ul style="margin:6px 0 0;padding-left:18px">${probs.slice(0, 12).map(p => `<li>${esc(place(p.where))}: ${esc(p.rule)}${p.detail ? ' (' + esc(p.detail) + ')' : ''}</li>`).join('')}</ul></div></div>`
       : draft.text ? `<div class="banner info">${icon('check')}<div class="grow">Every number and tool here appears in your uploaded text.</div></div>` : '';
   };
   const draw = () => {
@@ -603,7 +620,7 @@ function masterEditor(draft) {
       <div class="row2">${kind === 'experience' ? inp(`experience.${i}.title`, 'Title', e.title) + inp(`experience.${i}.company`, 'Company', e.company) + inp(`experience.${i}.dates`, 'Dates', e.dates) + inp(`experience.${i}.location`, 'Location', e.location)
         : inp(`projects.${i}.name`, 'Name', e.name) + inp(`projects.${i}.stack`, 'Stack', e.stack)}</div>
       <label class="f">Bullets, one per line<textarea data-k="${kind}.${i}.bullets" rows="${Math.max(3, e.bullets.split('\n').length + 1)}" style="margin-top:6px;font-weight:400">${esc(e.bullets)}</textarea></label></div>`;
-    pbody().innerHTML = `<div class="fade"><div class="head sub"><div><h2>Check your master resume</h2><p class="lead">${draft.edit ? 'Edit your confirmed master.' : `This is what Claude read${draft.fileName ? ' from ' + esc(draft.fileName) : ''}.`} Fix anything wrong, then confirm. Proxa will only ever use these facts.</p></div>
+    pbody().innerHTML = `<div class="fade"><div class="head sub"><div><h2>Check your master resume</h2><p class="lead">${draft.edit ? 'Edit your confirmed master.' : `This is what your model read${draft.fileName ? ' from ' + esc(draft.fileName) : ''}.`} Fix anything wrong, then confirm. Proxa will only ever use these facts.</p></div>
       <div class="flex"><button class="btn ghost" id="e-cancel">Cancel</button><button class="btn pri" id="e-ok">${icon('check')}Confirm master</button></div></div>
     <div id="mprobs"></div>
     <div class="card"><div class="card-h"><h3>Contact and summary</h3></div><div class="card-b" style="padding-top:0"><div class="row2">${inp('name', 'Name', ed.name)}${inp('email', 'Email', ed.email)}${inp('phone', 'Phone', ed.phone)}${inp('location', 'Location', ed.location)}${inp('links', 'Links', ed.links, true)}</div>
@@ -683,18 +700,71 @@ async function answers() {
 }
 
 /* ---------------- models and settings ---------------- */
+// C13b: the model tools the user connected, the default and the backup. Each runs on this computer with the user's
+// own plan; the lock each one has, and its limit, is stated on its card (C13a).
+const LIMIT = {
+  claude: 'Runs with every tool turned off: it reads the prompt and writes an answer, nothing else.',
+  codex: 'Codex has no single switch for its tools, so Proxa turns off each one that acts: the shell, commands, apps, browser, images, plugins and web search. It runs in a read-only sandbox in an empty temporary folder, so it cannot change files. A tool added in a later Codex version could still be on until Proxa turns it off too.',
+  gemini: 'Runs non-interactively in an empty temporary folder. Tools that need approval do not run; read-only tools stay on. Not yet tested by Proxa on a real computer.',
+};
+let connectOpen = false;
+async function saveModels(patch) {
+  const s = await db.getSettings();
+  await db.kvSet('settings', { ...s, models: cleanPrefs({ ...cleanPrefs(s.models), ...patch }) });
+  await syncExt(); await refreshConn();
+}
 async function models() {
-  const c = await refreshConn();
-  const ok = c.extension && c.ready && !c.replay;
-  pbody().innerHTML = `<div class="fade"><div class="head sub"><div><h2>Models</h2><p class="lead">The model that writes your resumes runs on your own computer, with your own plan, through the Proxa extension and the local connector. Proxa has no server and no model of its own.</p></div>
-    <button class="btn" id="s-chk">${icon('refresh')}Check again</button></div>
-  <div class="grid-2"><div class="card"><div class="card-h"><h3>Claude</h3><span class="chip ${ok ? 'c-offer' : 'c-queued'}">${ok ? 'Connected' : 'Not connected'}</span></div><div class="card-b">
-      <div class="flex"><span class="dot ${ok ? 'ok' : c.extension ? 'warn' : 'bad'}"></span><div class="grow"><b style="font-size:13.5px">${esc(!c.extension ? 'Extension not found' : ok ? `${c.provider === 'api-key' ? 'API key in the extension' : 'Claude Code'}${c.plan ? `, ${c.plan} plan` : ''}` : 'Extension found, not signed in')}</b></div></div>
-      <div class="steps" style="margin-top:12px">${[['Add the extension', 'chrome://extensions, turn on Developer mode, Load unpacked, choose the proxa-extension folder'], ['Install the connector', 'Run proxa-connector/install.ps1 (Windows) or install.sh (Mac), then restart Chrome'], ['Sign in', 'Click the Proxa icon in Chrome and sign in to Claude Code']].map(([t, d], i) => `<div class="step"><span class="n">${i + 1}</span><div><b>${t}</b><span>${d}</span></div></div>`).join('')}</div>
-    </div></div>
-    ${c.replay ? `<div class="card"><div class="card-h"><h3>Test mode</h3><span class="chip c-ready">Replay model</span></div><div class="card-b"><p class="t2" style="font-size:13px">This local test account uses the Replay model, a seeded stand-in that copies master lines. It is never Claude and never real tailoring.</p></div></div>` : ''}
-  </div></div>`;
+  const c = await refreshConn(), prefs = c.prefs;
+  const tool = p => c.tools[p] || {};
+  const state = p => !c.extension || !c.connector ? ['bad', 'Waiting for the connector'] : !tool(p).installed ? ['bad', `${PROVIDERS[p].cli} not found on this computer`]
+    : !tool(p).loggedIn ? ['warn', 'Installed, not signed in'] : ['ok', `Ready${tool(p).plan ? `, ${tool(p).plan} plan` : ''}`];
+  const fix = p => !c.extension || !c.connector || tool(p).loggedIn ? ''
+    : !tool(p).installed ? `<p class="hint">Install <a href="${PROVIDERS[p].install}" target="_blank" rel="noopener">${esc(PROVIDERS[p].cli)}</a>, sign in, then click Check again.</p>`
+    : `<p class="hint">Run <code>${esc(PROVIDERS[p].login)}</code> once in a terminal, or click Sign in in the Proxa side panel. You sign in on ${esc(PROVIDERS[p].by)}'s own page; Proxa never sees it.</p>`;
+  const role = p => p === prefs.default ? '<span class="chip c-dark">Default</span>' : p === prefs.backup ? '<span class="chip c-approved">Backup</span>' : '';
+  const card = p => {
+    const [dot, st] = state(p), P = PROVIDERS[p];
+    return `<div class="card md" data-p="${p}"><div class="card-h"><div class="md-h"><h3>${esc(P.name)}</h3><span class="s">${esc(P.cli)} · ${esc(P.by)}</span></div>${role(p)}</div><div class="card-b">
+      <div class="flex"><span class="dot ${dot}"></span><b class="md-st">${esc(st)}</b></div>${fix(p)}
+      ${P.models.length > 1 ? `<label class="f" for="md-m-${p}">Model</label><select id="md-m-${p}" data-model="${p}">${P.models.map(m => `<option value="${m}" ${prefs.model[p] === m ? 'selected' : ''}>${esc(MODEL_NAMES[m] || m)}</option>`).join('')}</select>` : ''}
+      <p class="md-lim">${icon('shield')}<span>${esc(LIMIT[p])}</span></p>
+      <div class="flex wrapf md-act">${p === prefs.default ? '' : `<button class="btn sm" data-def="${p}">Make default</button>`}${p === prefs.default ? '' : p === prefs.backup ? '<button class="btn sm" data-nobackup>No backup</button>' : `<button class="btn sm" data-backup="${p}">Make backup</button>`}<button class="btn sm ghost" data-rm="${p}">Remove</button></div>
+    </div></div>`;
+  };
+  const more = Object.keys(PROVIDERS).filter(p => !prefs.connected.includes(p));
+  const steps = [
+    ['Add the extension', 'chrome://extensions, turn on Developer mode, Load unpacked, choose the proxa-extension folder', c.extension],
+    ['Install the connector', 'Run proxa-connector/install.ps1 (Windows) or install.sh (Mac), then restart Chrome', c.connector],
+    ['Sign in to a model tool', 'Claude Code, Codex CLI or Gemini CLI, with your own account', false]];
+  const setup = !c.extension || !c.connector ? `<div class="card md-setup"><div class="card-h"><h3>Set up once</h3><span class="chip c-queued">${!c.extension ? 'Extension missing' : /out of date/.test(c.error) ? 'Connector out of date' : 'Connector missing'}</span></div><div class="card-b">${/out of date/.test(c.error) ? `<div class="banner bad">${icon('alert')}<div class="grow">${esc(c.error)}</div></div>` : ''}<div class="steps">${steps.map(([t, d, done], i) => `<div class="step"><span class="n ${done ? 'done' : ''}">${done ? icon('check') : i + 1}</span><div><b>${t}</b><span>${d}</span></div></div>`).join('')}</div></div></div>` : '';
+  const picker = connectOpen && more.length ? `<div class="card md-pick"><div class="card-h"><h3>Connect a model</h3><button class="btn sm ghost" id="md-x" aria-label="Close">${icon('x')}</button></div><div class="card-b"><div class="md-opts">${more.map(p => `<button class="md-opt" data-add="${p}"><b>${esc(PROVIDERS[p].name)}</b><span>${esc(PROVIDERS[p].cli)} · ${esc(PROVIDERS[p].by)}</span>${tool(p).installed ? '<span class="chip c-offer">Found on this computer</span>' : c.connector ? '<span class="chip c-queued">Not installed</span>' : ''}</button>`).join('')}</div>
+    <p class="hint">Proxa runs the tool you already use, signed in with your own account and plan.</p></div></div>` : '';
+  const shown = [prefs.default, prefs.backup, ...prefs.connected].filter((p, i, a) => p && a.indexOf(p) === i);
+  pbody().innerHTML = `<div class="fade"><div class="head sub"><div><h2>Models</h2><p class="lead">Every resume, repair, master import, chat and draft answer goes to your default model. If a call to it fails, the same request goes once to your backup. Each runs on this computer with your own plan; Proxa has no server and no model of its own.</p></div>
+    <div class="flex"><button class="btn" id="s-chk">${icon('refresh')}Check again</button>${more.length ? `<button class="btn pri" id="md-add" aria-expanded="${connectOpen}">${icon('plus')}Connect a model</button>` : ''}</div></div>
+  ${auth.current()?.e2e ? `<div class="banner warn md-test">${icon('alert')}<div class="grow"><b>Test mode.</b> ${c.replay ? 'This local test account uses the Replay model. Switch to try the real models below.' : 'This local test account uses the real models below.'}</div><button class="btn sm" id="md-replay">${c.replay ? 'Use the real models' : 'Back to the Replay model'}</button></div>` : ''}
+  ${picker}${setup}
+  ${shown.length ? `<div class="grid-2 md-grid">${shown.map(card).join('')}</div>` : `<div class="card">${empty('plug', 'No model connected', 'Connect Claude, ChatGPT or Gemini. Proxa needs one to write resumes.')}</div>`}
+  </div>`;
   $('#s-chk').onclick = () => models();
+  $('#md-replay') && ($('#md-replay').onclick = async () => { await db.kvSet('settings', { ...(await db.getSettings()), provider: c.replay ? 'local' : 'replay' }); await refreshConn(); renderTop(); models(); });
+  $('#md-add') && ($('#md-add').onclick = () => { connectOpen = !connectOpen; models(); });
+  $('#md-x') && ($('#md-x').onclick = () => { connectOpen = false; models(); });
+  $$('[data-add]').forEach(b => b.onclick = async () => {
+    const p = b.dataset.add;
+    connectOpen = false;
+    await saveModels({ connected: [...prefs.connected, p], default: prefs.default || p, backup: prefs.default && !prefs.backup ? p : prefs.backup });
+    toast(`${label(p)} connected`); models();
+  });
+  $$('[data-def]').forEach(b => b.onclick = async () => { const p = b.dataset.def; await saveModels({ default: p, backup: prefs.backup === p ? prefs.default : prefs.backup }); toast(`${label(p)} is your default model`); models(); });
+  $$('[data-backup]').forEach(b => b.onclick = async () => { await saveModels({ backup: b.dataset.backup }); toast(`${label(b.dataset.backup)} is your backup`); models(); });
+  $$('[data-nobackup]').forEach(b => b.onclick = async () => { await saveModels({ backup: '' }); toast('No backup model'); models(); });
+  $$('[data-rm]').forEach(b => b.onclick = async () => {
+    const p = b.dataset.rm;
+    await saveModels({ connected: prefs.connected.filter(x => x !== p), default: prefs.default === p ? prefs.backup : prefs.default, backup: prefs.backup === p ? '' : prefs.backup });
+    toast(`${label(p)} removed`); models();
+  });
+  $$('[data-model]').forEach(el => el.onchange = async () => { await saveModels({ model: { ...prefs.model, [el.dataset.model]: el.value } }); toast('Saved'); });
 }
 async function settings() {
   const s = await db.getSettings(), u = auth.current(), dark = document.documentElement.dataset.theme === 'dark';
@@ -723,6 +793,7 @@ async function profile(sec) {
   view.innerHTML = `<div class="fade"><div class="head"><div><h1>Profile</h1><p class="lead">Your master resume, the answers application forms ask for, your models and your settings.</p></div></div>
   <nav class="seg ptabs" aria-label="Profile sections">${PSEC.map(([k, t, i]) => `<a href="#/profile/${k}" class="${k === sec ? 'on' : ''}" ${k === sec ? 'aria-current="page"' : ''}>${icon(i)}${t}</a>`).join('')}</nav>
   <div id="pbody"></div></div>`;
+  $('.ptabs .on')?.scrollIntoView({ inline: 'center', block: 'nearest' });   // on a phone the strip scrolls; show the open tab
   await ({ master, answers, models, settings }[sec])();
 }
 
@@ -787,17 +858,26 @@ function openMenu() {
 hydrateIcons(document.querySelector('.side'));
 $('#me').onclick = openMenu;
 function renderTop() {
-  $('#demobar').innerHTML = conn.replay ? `<div class="demo-bar">${icon('alert')}<div class="grow"><b>Test mode.</b> The Replay model is on: answers come from a seeded stand-in, not Claude.</div></div>` : '';
+  $('#demobar').innerHTML = conn.replay ? `<div class="demo-bar">${icon('alert')}<div class="grow"><b>Test mode.</b> The Replay model is on: answers come from a seeded stand-in, not a real model.</div></div>` : '';
 }
+// C13d: coming back to this tab after filling a form elsewhere brings the side panel's events into their sessions at once.
+const comeBack = async () => {
+  if (document.hidden || !auth.current() || $('.app').hidden) return;
+  if (await takeEvents()) route();
+};
+document.addEventListener('visibilitychange', comeBack);
+addEventListener('focus', comeBack);
 async function enterApp() {
   const u = auth.current(); if (!u) return showAuth();
   db.useUser(u.id);
-  if (u.e2e) await db.kvSet('settings', { ...(await db.getSettings()), provider: 'replay' });
+  // The local test account starts on the Replay model; on localhost only, Profile, Models can switch it to the real models.
+  if (u.e2e && !(await db.kvGet('settings'))?.provider) await db.kvSet('settings', { ...(await db.getSettings()), provider: 'replay' });
+  if (!u.e2e && (await db.getSettings()).provider === 'replay') await db.kvSet('settings', { ...(await db.getSettings()), provider: 'local' });
   $('#auth').hidden = true; $('#auth').innerHTML = ''; $('.app').hidden = false; document.title = 'Proxa';
   // Draw first: finding out that no extension is installed takes up to a second.
   conn = { ...conn, replay: (await db.getSettings()).provider === 'replay' }; conn.ready ||= conn.replay;
   renderMe(); counts(); route();
-  refreshConn().then(async () => { renderTop(); syncExt(); const moved = await takeMarks(); if (/^#\/home|^#?$/.test(location.hash) || (moved && /^#\/tracker/.test(location.hash))) route(); }).catch(() => {});
+  refreshConn().then(async () => { renderTop(); syncExt(); const taken = await takeEvents(); if (taken || /^#\/home|^#?$/.test(location.hash)) route(); }).catch(() => {});
 }
 // C12a: the old addresses keep working.
 const MOVED = { feed: '#/jobs', run: '#/jobs', master: '#/profile/master', settings: '#/profile/settings' };

@@ -33,11 +33,11 @@
 <section class="hero" aria-labelledby="hero-h">
   <div class="wrap hero-grid">
     <div class="hero-copy">
-      <p class="kicker" data-rise>Free. No Proxa server. Runs on your own Claude plan.</p>
+      <p class="kicker" data-rise>Free. No Proxa server. Runs on the AI plan you already have.</p>
       <h1 id="hero-h" class="display" data-split>A resume for every job, built only from yours<span class="stop" aria-hidden="true"></span></h1>
       <p class="lede" data-rise>Upload your resume once. Proxa finds jobs that match what you want and writes a resume for each one from your facts only. Code checks every line. Nothing is used until you approve it.</p>
       <div class="ctas" data-rise><a class="btn pri lg" href="app/">Open Proxa <i data-i="right"></i></a><a class="btn lg" href="#start">How to set it up</a></div>
-      <p class="note" data-rise>Sign in with Google. Proxa runs in your browser with your own Claude; there is no Proxa server.</p>
+      <p class="note" data-rise>Sign in with Google. Proxa runs in your browser with your own Claude, ChatGPT or Gemini; there is no Proxa server.</p>
     </div>
     <div class="hero-stage">
       <svg class="mk stage-mark" viewBox="28 64 192 128" aria-hidden="true"><path class="ring" d="M110.88 66.85A64 64 0 1 0 110.88 189.15A76 76 0 0 1 95.41 173.87A46 46 0 1 1 95.41 82.13A76 76 0 0 1 110.88 66.85Z"/><g class="lean"><circle class="disc" id="hero-disc" cx="156" cy="128" r="64"/></g></svg>
@@ -66,7 +66,7 @@
       <div class="rail" aria-hidden="true"><span class="rail-line"></span><span class="rail-disc"></span></div>
       <ol class="steps-l">
         <li class="st" data-step="0">
-          <div class="st-text"><span class="st-n">01</span><h3>Your master resume</h3><p>Upload a PDF, a Word file or text. Claude copies the facts into a structured master. Proxa flags anything it cannot find in your file, and you confirm every line.</p></div>
+          <div class="st-text"><span class="st-n">01</span><h3>Your master resume</h3><p>Upload a PDF, a Word file or text. Your model copies the facts into a structured master. Proxa flags anything it cannot find in your file, and you confirm every line.</p></div>
           <figure class="st-fig"><img src="media/app-master.jpg" width="1920" height="1200" alt="The Master resume page in Proxa: a confirmed master with two roles, a project and fifteen skills." loading="lazy" decoding="async"></figure>
         </li>
         <li class="st" data-step="1">
@@ -74,7 +74,7 @@
           <figure class="st-fig"><img src="media/app-run.jpg" width="1920" height="1200" alt="The Find and tailor page: criteria on the left, and the run log listing the jobs it skipped and the ones it tailored." loading="lazy" decoding="async"></figure>
         </li>
         <li class="st" data-step="2">
-          <div class="st-text"><span class="st-n">03</span><h3>Tailored, then checked</h3><p>Claude writes a resume for each job from your master only. Code then checks every line against it. A line that fails gets one repair, and every line shows where it came from.</p></div>
+          <div class="st-text"><span class="st-n">03</span><h3>Tailored, then checked</h3><p>Your model writes a resume for each job from your master only. Code then checks every line against it. A line that fails gets one repair, and every line shows where it came from.</p></div>
           <figure class="st-fig"><img src="media/app-sources.jpg" width="1920" height="1200" alt="A job page in Proxa showing each tailored bullet next to the master line it was written from, each with a passed check." loading="lazy" decoding="async"></figure>
         </li>
         <li class="st st-you" data-step="3">
@@ -122,10 +122,10 @@
     <header class="sec-h"><h2 id="privacy-h" class="display" data-split>No Proxa server. Nothing to leak.</h2></header>
     <ol class="arch">
       <li><span class="node"><i data-i="laptop"></i></span><h3>This browser</h3><p>Your master resume, jobs and decisions, stored here only.</p></li>
-      <li><span class="node"><i data-i="plug"></i></span><h3>Proxa extension</h3><p>Passes requests to Claude, and fills a form when you click Fill.</p></li>
-      <li><span class="node"><i data-i="terminal"></i></span><h3>Your Claude Code</h3><p>Your own plan, on your computer, with its tools turned off.</p></li>
+      <li><span class="node"><i data-i="plug"></i></span><h3>Proxa extension</h3><p>Passes requests to your model, and fills a form when you click Fill.</p></li>
+      <li><span class="node"><i data-i="terminal"></i></span><h3>Your own model</h3><p>Claude Code, Codex or Gemini CLI on your computer, signed in with your plan, locked down.</p></li>
     </ol>
-    <p class="caveat"><b>The honest caveat.</b> Claude runs under your own account and Anthropic's terms. Turning your upload into a master sends the whole resume text once. Each tailored resume then sends your work history and the job text, without your name, email, phone or location.</p>
+    <p class="caveat"><b>The honest caveat.</b> The model runs under your own account and its maker's terms. Turning your upload into a master sends the whole resume text once. Each tailored resume then sends your work history and the job text, without your name, email, phone or location.</p>
   </div>
 </section>
 
@@ -147,7 +147,7 @@
         <ol class="howto">
           <li><b>Add the extension.</b> <code>chrome://extensions</code>, Developer mode, Load unpacked, then the <code>proxa-extension</code> folder.</li>
           <li><b>Install the connector.</b> <code>install.ps1</code> on Windows or <code>install.sh</code> on Mac, then restart Chrome.</li>
-          <li><b>Sign in to Claude.</b> Click the Proxa icon. You sign in on Anthropic's own page.</li>
+          <li><b>Connect a model.</b> Sign in to Claude Code, Codex or Gemini CLI once, then pick a default and a backup in Profile, Models.</li>
         </ol>
         <a class="btn lg" href="app/">Open Proxa <i data-i="right"></i></a>
       </article>
@@ -163,7 +163,7 @@
       <details><summary>Does Proxa make things up?</summary><p>It is built not to, and a check refuses new numbers, tools, skills and employers. The check reads words, not meaning, so a line that changes what you did ("helped" to "led") can pass. That is why you approve every resume.</p></details>
       <details><summary>Where is my data stored?</summary><p>In your browser (IndexedDB). The uploaded file itself is not kept, only its text. Settings has a button that deletes everything.</p></details>
       <details><summary>Does it apply to jobs for me?</summary><p>No. Proxa finds jobs and writes resumes. When you click Fill, it fills the form's contact fields and attaches your approved resume. Submitting stays with you.</p></details>
-      <details><summary>What is the Replay model?</summary><p>A stand-in for Claude that copies your master lines without rewording them. It lets you try every step without a Claude plan, and it is labeled on every screen.</p></details>
+      <details><summary>What is the Replay model?</summary><p>A stand-in for a real model that copies your master lines without rewording them. It lets you try every step on your own computer without an AI plan, and it is labeled on every screen.</p></details>
     </div>
   </div>
 </section>
@@ -172,7 +172,7 @@
   <div class="wrap final-in">
     <svg class="mk final-mark" viewBox="28 64 192 128" aria-hidden="true"><path class="ring" d="M110.88 66.85A64 64 0 1 0 110.88 189.15A76 76 0 0 1 95.41 173.87A46 46 0 1 1 95.41 82.13A76 76 0 0 1 110.88 66.85Z"/><circle class="disc" cx="156" cy="128" r="64"/></svg>
     <h2 id="final-h" class="display" data-split>Your next application deserves its own resume.</h2>
-    <p>Free. Private. Uses the Claude plan you already have.</p>
+    <p>Free. Private. Uses the AI plan you already have.</p>
     <div class="ctas"><a class="btn lg on-ink" href="app/">Open Proxa <i data-i="right"></i></a><a class="btn lg ghost-ink" href="#start">How to set it up</a></div>
   </div>
 </section>

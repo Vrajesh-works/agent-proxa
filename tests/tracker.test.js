@@ -1,12 +1,10 @@
 // C9 (docs/CONTRACT.md): the application tracker. Written before core/tracker.js and the extension's applied marks.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { STAGES, stageOf, moveTo, setNotes, board, summary, toCsv, applyMarks } from '../proxa-web/js/core/tracker.js';
 
 const stub = new Proxy(function () {}, { get: (t, k) => (k === 'then' ? undefined : stub), apply: () => stub });
 globalThis.chrome ??= stub;
-const { addMark, takeMarks, APPLIED_MS, MAX_MARKS, PAGE_OPS } = await import('../proxa-extension/background.js');
 
 const DAY = 864e5, NOW = Date.UTC(2026, 11, 20, 12);
 const plain = x => JSON.parse(JSON.stringify(x));
@@ -98,21 +96,8 @@ test('C9d CSV of every tracked job, quoted, with spreadsheet formulas neutralize
 });
 
 // ---- C9c marks from the side panel ----
-test('C9c the extension keeps applied marks: latest per job, at most 100, gone after 30 days', () => {
-  assert.equal(APPLIED_MS, 30 * DAY);
-  assert.equal(MAX_MARKS, 100);
-  let marks = addMark([], 'gh:acme:1', NOW - DAY);
-  marks = addMark(marks, 'gh:acme:1', NOW);
-  assert.deepEqual(plain(marks), [{ jobId: 'gh:acme:1', at: NOW }]);
-  for (let i = 0; i < 120; i++) marks = addMark(marks, `j${i}`, NOW + i);
-  assert.equal(marks.length, 100);
-  assert.equal(marks.at(-1).jobId, 'j119');
-  assert.throws(() => addMark([], '', NOW), /job/);
-  assert.equal(addMark([], 'x'.repeat(500), NOW)[0].jobId.length, 200);
-  const old = [{ jobId: 'old', at: NOW - 31 * DAY }, { jobId: 'ok', at: NOW - DAY }, { jobId: 7, at: NOW }, { jobId: 'nan', at: 'soon' }];
-  assert.deepEqual(plain(takeMarks(old, NOW)), [{ jobId: 'ok', at: NOW - DAY }]);
-  assert.ok(PAGE_OPS.has('applied'));
-});
+// C13d changed this (2026-12-20): the side panel's applied marks are now 'applied' events, with fill and draft events,
+// kept by addEvent/takeEvents and tested in models.test.js.
 
 test('C9c the app moves known, approved jobs to applied at the mark\'s time, and ignores the rest', () => {
   const jobs = [approved('a'), approved('b', { track: { stage: 'interviewing', history: [{ stage: 'interviewing', at: NOW - DAY }], notes: '' } }), { id: 'c', status: 'ready' }];
@@ -121,8 +106,3 @@ test('C9c the app moves known, approved jobs to applied at the mark\'s time, and
   assert.deepEqual(plain(changed[0].track.history), [{ stage: 'applied', at: NOW - 2 * DAY }]);
 });
 
-test('C9e PAGE_OPS and the bridge list match, with applied', () => {
-  assert.deepEqual([...PAGE_OPS].sort(), ['applied', 'claude', 'forget', 'handoff', 'inbox', 'ping', 'sync', 'unstage']);
-  const bridgeOps = readFileSync(new URL('../proxa-extension/bridge.js', import.meta.url), 'utf8').match(/OPS = new Set\(\[([^\]]*)\]/)[1];
-  assert.deepEqual(bridgeOps.match(/'(\w+)'/g).map(s => s.slice(1, -1)).sort(), [...PAGE_OPS].sort());
-});

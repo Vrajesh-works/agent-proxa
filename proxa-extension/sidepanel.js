@@ -1,39 +1,46 @@
-// Proxa side panel: the job on this tab (C8), autofill (C6c, C7) and the Claude connection. fill.js and job.js are
+// Proxa side panel: the job on this tab (C8), autofill (C6c, C7), and the account and models of the Proxa app (C13c). fill.js and job.js are
 // loaded before this module, for their pure parts (proxaSameForm, proxaSameCompany, proxaQuestionKey, proxaReadJob);
 // they are injected into the tab only on a click.
 import { checkAnswer } from './core/trace.js';
 import { fit } from './core/match.js';
+import { PROVIDERS, cleanPrefs, askWith, label } from './core/models.js';
 
 const $ = id => document.getElementById(id);
 const send = (op, payload) => chrome.runtime.sendMessage({ op, payload }).then(r => { if (!r?.ok) throw new Error(r?.error || 'Error'); return r.data; });
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+// ---- Account and models (C13c): the account signed in to Proxa and the models chosen there, with their status. ----
+const ROLE = (m, p) => (p === m.default ? '<span class="role def">Default</span>' : p === m.backup ? '<span class="role">Backup</span>' : '<span class="role">Connected</span>');
 async function render() {
-  const s = await send('status');
-  $('c-cc').classList.toggle('on', s.provider === 'claude-code');
-  $('c-key').classList.toggle('on', s.provider === 'api-key');
-  $('ccm').value = s.model;
-  const cc = s.claudeCode;
-  let st, act = '';
-  if (!cc.connector) { st = '<span class="bad">Proxa Connector not installed.</span>'; act = '<p>Run <code>proxa-connector\\install.ps1</code> (Windows) or <code>install.sh</code> (Mac), then restart Chrome.</p>'; }
-  else if (!cc.installed) { st = '<span class="bad">Claude Code not found.</span>'; act = '<p><a href="https://claude.com/claude-code" target="_blank">Install Claude Code</a>, then click Check again.</p><button class="sec" id="re">Check again</button>'; }
-  else if (!cc.loggedIn) { st = '<span class="bad">Not signed in.</span>'; act = '<button id="li">Sign in to Claude</button> <button class="sec" id="re">Check again</button>'; }
-  else { st = `<span class="ok">Connected</span> as ${esc(cc.email)} (${esc(cc.plan)}${cc.org ? ', ' + esc(cc.org) : ''})`; act = s.provider === 'claude-code' ? '' : '<button id="use">Use this</button>'; }
-  $('cc-st').innerHTML = st; $('cc-act').innerHTML = act;
-  $('key-st').innerHTML = s.hasKey ? '<span class="ok">Key saved.</span>' : '';
-  $('li') && ($('li').onclick = async () => { await send('claudeLogin'); $('cc-st').textContent = 'Finish signing in in the window that opened, then click Check again.'; });
-  $('re') && ($('re').onclick = render);
-  $('use') && ($('use').onclick = async e => { e.stopPropagation(); await send('setProvider', { provider: 'claude-code' }); render(); });
+  const [{ synced }, s] = await Promise.all([chrome.storage.local.get('synced'), send('status')]);
+  const a = synced?.account, m = s.models;
+  const who = a?.name
+    ? `<div class="who"><span class="av" aria-hidden="true">${esc(a.name.trim().charAt(0).toUpperCase())}</span><div><b>${esc(a.name)}</b><span class="mut">${esc(a.email || 'Local test account')}</span></div></div>`
+    : '<p>Open the Proxa app and sign in. The extension uses the same account and the same models; there is nothing to sign in to here.</p>';
+  let tools;
+  if (!s.connector) tools = /out of date/.test(s.error) ? `<p><span class="bad">Proxa Connector out of date.</span></p><p class="mut">${esc(s.error.replace(/^.*?out of date\. /, ''))}</p>`
+    : `<p><span class="bad">Proxa Connector not installed.</span></p><p class="mut">Run <code>proxa-connector\\install.ps1</code> (Windows) or <code>install.sh</code> (Mac), then restart Chrome.</p>`;
+  else tools = `<ul class="mdl">${m.connected.map(p => {
+    const t = s.tools[p] || {}, P = PROVIDERS[p];
+    const st = !t.installed ? `<span class="bad">Not installed on this computer.</span> <a href="${P.install}" target="_blank" rel="noopener">Get ${esc(P.cli)}</a><br><button class="sec" data-re>Check again</button>`
+      : !t.loggedIn ? `<span class="warn">Not signed in.</span><br><button data-login="${p}">Sign in to ${esc(P.cli)}</button><button class="sec" data-re>Check again</button>`
+      : `<span class="ok">Ready</span>${t.plan ? `<span class="mut">, ${esc(t.plan)} plan</span>` : ''}`;
+    return `<li><span class="nm">${esc(P.name)}</span><span class="via">${esc(P.cli)}</span>${ROLE(m, p)}<span class="st">${st}</span></li>`;
+  }).join('') || '<li class="mut">No model connected. Connect one in Proxa.</li>'}</ul>`;
+  $('ac').innerHTML = who + tools + (a?.name ? '<p class="mut">Change models in Proxa, Profile, Models. Signing out of Proxa clears this.</p>' : '');
+  document.querySelectorAll('[data-re]').forEach(b => b.onclick = render);
+  document.querySelectorAll('[data-login]').forEach(b => b.onclick = async () => {
+    await send('login', { provider: b.dataset.login });
+    b.closest('.st').innerHTML = 'Finish signing in in the window that opened, then <button class="sec" data-re>Check again</button>';
+    document.querySelectorAll('[data-re]').forEach(x => x.onclick = render);
+  });
 }
-$('ccm').onchange = async () => { await send('setProvider', { provider: 'claude-code', model: $('ccm').value }); render(); };
-$('s').onclick = async e => {
-  e.stopPropagation();
-  const key = $('k').value.trim();
-  if (!key.startsWith('sk-ant-')) { $('key-st').textContent = 'That does not look like an Anthropic key.'; return; }
-  await send('setKey', { key }); await send('setProvider', { provider: 'api-key' }); $('k').value = ''; render();
-};
-$('c-key').onclick = async e => { if (e.target.tagName === 'INPUT' || e.target.tagName === 'BUTTON') return; const s = await send('status'); if (s.hasKey) { await send('setProvider', { provider: 'api-key' }); render(); } };
-render().catch(e => ($('cc-st').textContent = e.message));
+render().catch(e => ($('ac').innerHTML = `<p class="bad">${esc(e.message)}</p>`));
+// The models the app chose, default first, backup on failure (C13b).
+async function askModel(req) {
+  const { synced } = await chrome.storage.local.get('synced');
+  return askWith(synced?.models || cleanPrefs(undefined), (provider, model) => send('ask', { ...req, provider, model }).then(r => r.text));
+}
 
 // ---- Autofill (C6c, C7). Handoffs come from the Proxa app through background.js. ----
 const SITES = chrome.runtime.getManifest().optional_host_permissions;   // ['https://*/*'] (C7b)
@@ -91,7 +98,7 @@ async function target(r) {
     const origin = new URL(tab.url).origin;
     if (rec.origin !== origin) throw Object.assign(new Error('Confirm the site first.'), { confirm: origin });
   }
-  return { rec, run };
+  return { rec, run, host: new URL(tab.url).host };
 }
 function askOrigin(r, origin, retry) {
   const host = new URL(origin).host;
@@ -109,7 +116,7 @@ function askOrigin(r, origin, retry) {
 // C7e: what was filled, what was left (by label), click-only pickers, and the required fields still empty.
 const items = (xs, max = 25) => `<ul class="rep">${xs.slice(0, max).map(x => `<li>${esc(x)}</li>`).join('')}${xs.length > max ? `<li class="mut">and ${xs.length - max} more</li>` : ''}</ul>`;
 async function fillTab(r) {
-  const { rec, run } = await target(r);
+  const { rec, run, host } = await target(r);
   const out = (await run(x => globalThis.proxaFill(x), [rec])) || { filled: [], left: [], widgets: [], required: 0 };
   const fields = out.filled.filter(f => f.key !== 'resume'), attached = out.filled.some(f => f.key === 'resume');
   say(`<p><b>${fields.length ? `Filled ${plural(fields.length, 'field')}` : 'Filled no fields'}</b>${attached ? ` and attached <b>${esc(rec.pdf.name)}</b>` : '. No empty resume upload was found'}.</p>`
@@ -118,16 +125,19 @@ async function fillTab(r) {
     + (out.widgets.length ? `<p class="sub">Pickers that need your click</p>${items(out.widgets)}` : '')
     + `<p>${out.required ? `<b>${plural(out.required, 'required field')} still empty.</b> ` : ''}Filled fields are outlined in orange. Check the form, then submit it yourself. On a form with several pages, press Next and click Fill again.</p>`
     + '<p class="sub">After you submit</p><div class="row" id="mark-row"><button class="sec" id="mark-applied">I submitted it: mark as applied</button></div>');
+  // C13d: the same Agent session records what was filled.
+  const left = [out.required ? `${plural(out.required, 'required field')} still empty` : '', out.left.length ? `${plural(out.left.length, 'field')} left for you` : ''].filter(Boolean).join(', ');
+  send('logEvent', { jobId: rec.jobId, sessionId: rec.sessionId, kind: 'fill', text: `Autofill on ${host}: ${fields.length ? `filled ${plural(fields.length, 'field')}` : 'filled no fields'}${attached ? ', attached the approved resume' : ''}${left ? `; ${left}` : ''}` }).catch(() => {});
   // C9c: the user's own statement for the tracker; Proxa never infers it from the page.
   $('mark-applied').onclick = async () => {
     try {
-      await send('markApplied', { jobId: rec.jobId });
-      $('mark-row').innerHTML = `<span class="ok">Marked as applied.</span>&nbsp;Proxa's tracker moves ${esc(rec.title)} to Applied the next time the app is open.`;
+      await send('logEvent', { jobId: rec.jobId, sessionId: rec.sessionId, kind: 'applied', text: 'You marked it as submitted in the extension: Applied' });
+      $('mark-row').innerHTML = `<span class="ok">Marked as applied.</span>&nbsp;When you go back to Proxa, ${esc(rec.title)} moves to Applied and its Agent session records the fill and this.`;
     } catch (e) { $('mark-row').innerHTML = `<span class="bad">${esc(e.message)}</span>`; }
   };
 }
 
-// ---- Draft answers (C7c): Claude drafts from the master, the profile and the job only; each draft is checked. ----
+// ---- Draft answers (C7c): the default model (C13b) drafts from the master, the profile and the job only; each draft is checked. ----
 const PROBLEM = { 'new-number': d => `a number not in your master (${d})`, 'new-term': d => `a name or tool not in your master (${d})`, dash: () => 'a dash', 'banned-word': d => `a banned word (${d})`, malformed: () => 'not text' };
 const problems = c => c.problems.map(p => (PROBLEM[p.rule] || (() => p.rule))(p.detail)).join('; ');
 const SYSTEM = banned => `You draft answers to job application questions for the applicant, in their own voice (first person).
@@ -148,13 +158,15 @@ async function draft(r, box, button) {
     const todo = questions.filter(q => !kept[key(q)]);
     const answers = {};
     if (todo.length) {
-      box.innerHTML = `<p class="mut">Drafting ${plural(todo.length, 'answer')} with Claude...</p>`;
+      box.innerHTML = `<p class="mut">Drafting ${plural(todo.length, 'answer')}...</p>`;
       const profile = Object.fromEntries(PROFILE_FOR_DRAFT.filter(k => rec.profile?.[k]).map(k => [k, rec.profile[k]]));
       const user = `MASTER RESUME:\n${JSON.stringify(rec.facts.master)}\n\nPROFILE:\n${JSON.stringify(profile)}\n\nJOB:\n${rec.facts.job.title} at ${rec.facts.job.company}\n${rec.facts.job.description.slice(0, 6000)}\n\nQUESTIONS:\n${todo.map((q, i) => `${i + 1}. ${q}`).join('\n')}`;
-      const { text } = await send('claude', { system: SYSTEM(rec.bannedWords), messages: [{ role: 'user', content: user }], max_tokens: 3000 });
+      const r = await askModel({ system: SYSTEM(rec.bannedWords), user, max_tokens: 3000 });
       let list;
-      try { list = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)).answers; } catch { throw new Error('Claude\'s reply could not be read. Click Draft answers again.'); }
+      try { list = JSON.parse(r.text.slice(r.text.indexOf('{'), r.text.lastIndexOf('}') + 1)).answers; } catch { throw new Error(`${label(r.provider)}'s reply could not be read. Click Draft answers again.`); }
       todo.forEach((q, i) => { answers[key(q)] = typeof list?.[i] === 'string' ? list[i].trim() : ''; });
+      const n = todo.filter(q => answers[key(q)]).length;
+      send('logEvent', { jobId: rec.jobId, sessionId: rec.sessionId, kind: 'draft', text: `${label(r.provider)} drafted ${plural(n, 'answer')} for ${plural(todo.length, 'open question')}${r.fellBack ? ` (backup: ${r.errors.map(e => `${label(e.provider)} failed`).join(', ')})` : ''}. You keep or edit each one.` }).catch(() => {});
     }
     showDrafts(rec, questions, answers, box);
   } finally { button.disabled = false; }
@@ -172,12 +184,12 @@ function showDrafts(rec, questions, drafted, box) {
     const q = questions[i], k = key(q), ta = el.querySelector('textarea'), status = el.querySelector('.chk'), keep = el.querySelector('input');
     const wasKept = typeof kept[k] === 'string';
     const original = wasKept ? kept[k] : drafted[k] || '';
-    const failed = !wasKept && !!original && !check(original).ok;   // a Claude draft that fails cannot be kept as written
+    const failed = !wasKept && !!original && !check(original).ok;   // a model draft that fails cannot be kept as written
     ta.value = original; keep.checked = wasKept;
     const update = () => {
       const v = ta.value.trim(), edited = v !== original.trim(), c = v ? check(v) : null;
       if (!v) status.innerHTML = original ? '<span class="mut">Nothing to fill. Write an answer, or leave this question for the form.</span>'
-        : '<span class="mut">Claude found nothing in your master that answers this truthfully. Write your own answer, or leave it.</span>';
+        : '<span class="mut">The model found nothing in your master that answers this truthfully. Write your own answer, or leave it.</span>';
       else if (c.ok) status.innerHTML = `<span class="ok">${edited || wasKept ? 'Your text passes' : 'Passes'} the truthfulness check</span>`;
       else if (!edited && failed) status.innerHTML = `<span class="bad">Flagged: ${esc(problems(c))}. Edit it before you keep it.</span>`;
       else status.innerHTML = `<span class="warn">Your text has ${esc(problems(c))}. You may keep it; it is your own.</span>`;

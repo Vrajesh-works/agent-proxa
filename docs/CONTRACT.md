@@ -232,3 +232,43 @@ and the Chrome Web Store package).
   up. A test-only sign-in exists on http://localhost only (`#/home?e2e=1`): a fixed local test user with the labelled
   Replay model, so the E2E scripts run without a Google account or Claude. It does nothing on any other origin.
 
+
+## C13. Any local model, one account, one session (draft 2026-12-20, before the code)
+
+Phase 2 of 3 (C12). Vrajesh asked on 2026-12-20 to connect any model (Claude, ChatGPT, Gemini) with a default and a
+backup, to have the extension use the same account and connection as the website, and to have autofill continue the
+same Agent session. Everything still runs on the user's computer, with the user's own plans: Proxa has no server.
+
+- **C13a. Providers (`proxa-connector/host.js`):** the connector runs one of three command line tools the user has
+  installed and signed in to with their own account: Claude Code (`claude`), Codex CLI (`codex`, a ChatGPT plan) and
+  Gemini CLI (`gemini`). Each call gets a new owner-only temporary folder as its working folder, removed afterwards;
+  the prompt goes on standard input, never on the command line; nothing is kept between calls. Locks per tool:
+  - Claude Code: no tools at all (`--tools ''`), no session, no MCP, no slash commands, no settings files (as before).
+  - Codex CLI: `exec` with a read-only sandbox, approvals never asked, web search off, an ephemeral session, no user
+    config or rules, and each feature that acts turned off by name: the shell, command execution, apps, browser and
+    computer use, images, plugins, hooks and skills. Codex has no single switch for all tools, so a tool a later
+    Codex version adds could be on until Proxa lists it; this limit is stated in Profile, Models.
+  - Gemini CLI: non-interactive, approval mode default (tools that need approval do not run), no extensions. Like
+    Codex, read-only tools stay available. Not tested on the build machine (not installed there); stated in Models.
+  `status` reports for each tool whether it is installed and signed in (Claude: `claude auth status`; Codex:
+  `codex login status`; Gemini: its own credential file or a `GEMINI_API_KEY`). The connector never reads or stores a
+  credential. The model names it accepts are fixed lists; anything else falls back to the tool's default.
+- **C13b. Default and backup (`core/models.js`, pure):** the user connects models in Profile, Models (**+ Connect a
+  model**) and picks one default and at most one backup among them. Every model call (resume, repair, master import,
+  chat, draft answers) goes to the default; if that call fails (not installed, not signed in, error, timeout), the
+  same request goes once to the backup. The Agent session records which model answered and any fallback, with the
+  default's error. A reply that fails the C1 check is not a failure here: it is repaired as before, by the same model.
+  The Replay model (test mode) bypasses this. The API key option in the extension is removed: one connection, local.
+- **C13c. One account (`sync`, extension):** the app's existing `sync` (C8c) also sends the signed-in account's name
+  and email and the model choice (connected, default, backup, model per tool). The side panel shows that account and
+  those models with their status; it has no sign-in or model picker of its own (sign-in buttons for the tools only
+  open the tool's own login). Signing out of Proxa or Delete all data calls `forget` (C8c), which now also drops the
+  account and models. The page op `claude` becomes `ask` with `{provider, model, system, user, max_tokens}`; the
+  extension rebuilds it from known fields with caps (S7) and refuses an unknown provider.
+- **C13d. Same session (`events`, extension):** the C6 handoff carries the Agent session's id. The side panel records
+  what the user does with it as events `{jobId, sessionId, kind, text, at}`: kind `fill` (how many fields filled, the
+  resume attached, required fields still empty), `draft` (answers drafted and by which model) and `applied` (the
+  user's "I submitted it", C9c). Events are kept until the app takes them, at most 200, none older than 30 days. The
+  page op `applied` becomes `events`: the app appends each event as a step to that session (or the job's latest if it
+  is gone), and `applied` events move the job to Applied as before. Nothing is inferred from a page; Proxa never
+  submits.
