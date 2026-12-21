@@ -25,7 +25,7 @@
     <button class="btn ghost icon" id="theme" type="button" aria-label="Switch between light and dark"><i data-i="moon"></i></button>
     <a class="btn pri" href="app/">Open Proxa</a>
     <details class="mnav"><summary class="btn icon" aria-label="Menu"><i data-i="menu"></i></summary>
-      <nav class="mnav-panel" aria-label="Sections"><a href="#loop">How it works</a><a href="#check">The check</a><a href="#privacy">Privacy</a><a href="#faq">FAQ</a><a href="app/#/home?demo=1">Try the demo</a></nav></details>
+      <nav class="mnav-panel" aria-label="Sections"><a href="#loop">How it works</a><a href="#check">The check</a><a href="#privacy">Privacy</a><a href="#faq">FAQ</a><a href="app/">Open Proxa</a></nav></details>
   </div>
 </div></header>
 
@@ -36,8 +36,8 @@
       <p class="kicker" data-rise>Free. No Proxa server. Runs on your own Claude plan.</p>
       <h1 id="hero-h" class="display" data-split>A resume for every job, built only from yours<span class="stop" aria-hidden="true"></span></h1>
       <p class="lede" data-rise>Upload your resume once. Proxa finds jobs that match what you want and writes a resume for each one from your facts only. Code checks every line. Nothing is used until you approve it.</p>
-      <div class="ctas" data-rise><a class="btn pri lg" href="app/#/home?demo=1"><i data-i="demo"></i>Try the demo</a><a class="btn lg" href="app/">Open Proxa <i data-i="right"></i></a></div>
-      <p class="note" data-rise>The demo needs no install: a fictional resume, real public job postings, and a labeled stand-in for Claude.</p>
+      <div class="ctas" data-rise><a class="btn pri lg" href="app/">Open Proxa <i data-i="right"></i></a><a class="btn lg" href="#start">How to set it up</a></div>
+      <p class="note" data-rise>Sign in with Google. Proxa runs in your browser with your own Claude; there is no Proxa server.</p>
     </div>
     <div class="hero-stage">
       <svg class="mk stage-mark" viewBox="28 64 192 128" aria-hidden="true"><path class="ring" d="M110.88 66.85A64 64 0 1 0 110.88 189.15A76 76 0 0 1 95.41 173.87A46 46 0 1 1 95.41 82.13A76 76 0 0 1 110.88 66.85Z"/><g class="lean"><circle class="disc" id="hero-disc" cx="156" cy="128" r="64"/></g></svg>
@@ -45,7 +45,7 @@
         <div class="tr-row"><span class="lbl">Tailored for a backend role</span><p>Built a FastAPI service that streams answers to 300 internal users</p></div>
         <div class="tr-row src"><span class="lbl">From your master</span><p>Built a FastAPI service that streams answers to 300 internal users</p></div>
         <div class="tr-foot"><span class="chip c-offer">Passed</span><span>No new numbers, tools, skills or employers</span></div>
-        <figcaption>One line from the demo account. The resume is fictional; the posting was real.</figcaption>
+        <figcaption>One line from a sample resume. The resume is fictional; the posting was real.</figcaption>
       </figure>
     </div>
   </div>
@@ -78,7 +78,7 @@
           <figure class="st-fig"><img src="media/app-sources.jpg" width="1920" height="1200" alt="A job page in Proxa showing each tailored bullet next to the master line it was written from, each with a passed check." loading="lazy" decoding="async"></figure>
         </li>
         <li class="st st-you" data-step="3">
-          <div class="st-text"><span class="st-n">04</span><h3>You decide</h3><p>Approve, refuse or defer. Download PDF and Autofill turn on only for the exact resume you approved.</p></div>
+          <div class="st-text"><span class="st-n">04</span><h3>You decide</h3><p>Approve, refuse or defer. Apply with autofill turns on only for the exact resume you approved: the extension fills the form, and you press Submit.</p></div>
           <figure class="st-fig"><img src="media/app-approved.jpg" width="1920" height="1200" alt="The same job after approval: the decision card shows when it was approved, Download PDF is enabled, and a notice confirms it." loading="lazy" decoding="async"></figure>
         </li>
       </ol>
@@ -96,7 +96,7 @@
       <div class="sp-row"><span class="lbl">Your master</span><p>Built a FastAPI service that streams answers to 300 internal users</p></div>
       <div class="sp-row bad"><span class="lbl">First draft</span><p>Built a FastAPI service that streams answers to 300 internal users <del>on Kubernetes</del></p><span class="flag"><i data-i="x"></i>New term: Kubernetes is not in your master</span></div>
       <div class="sp-row good"><span class="lbl">After one repair</span><p>Built a FastAPI service that streams answers to 300 internal users</p><span class="flag ok"><i data-i="check"></i>Passed</span></div>
-      <figcaption>What the demo shows when you tick “Replay adds one invented tool” in Settings.</figcaption>
+      <figcaption>What the check does when a first draft adds a tool your master does not have.</figcaption>
     </figure>
   </div>
   <div class="wrap limits">
@@ -131,12 +131,16 @@
 
 <section class="start" id="start" aria-labelledby="start-h">
   <div class="wrap">
-    <header class="sec-h"><h2 id="start-h" class="display" data-split>Try it now, or bring your resume.</h2></header>
+    <header class="sec-h"><h2 id="start-h" class="display" data-split>Set it up once. Then one job at a time.</h2></header>
     <div class="start-grid">
       <article class="sc">
-        <h3>The demo</h3>
-        <p>A fictional resume, real public job postings, and the Replay model: a stand-in for Claude that copies master lines, labeled on every screen. No install, no Claude plan.</p>
-        <a class="btn pri lg" href="app/#/home?demo=1"><i data-i="demo"></i>Try the demo</a>
+        <h3>How it works</h3>
+        <ol class="howto">
+          <li><b>Find jobs.</b> Proxa reads public company boards and ranks what matches your master resume.</li>
+          <li><b>Create resume.</b> Pick a job. An agent session writes the resume and logs every step.</li>
+          <li><b>Approve and apply.</b> Apply with autofill opens the form and the extension fills it. You press Submit.</li>
+          <li><b>Track it.</b> The tracker shows where each application stands and which resume went with it.</li>
+        </ol>
       </article>
       <article class="sc">
         <h3>Your own resume</h3>
@@ -169,15 +173,15 @@
     <svg class="mk final-mark" viewBox="28 64 192 128" aria-hidden="true"><path class="ring" d="M110.88 66.85A64 64 0 1 0 110.88 189.15A76 76 0 0 1 95.41 173.87A46 46 0 1 1 95.41 82.13A76 76 0 0 1 110.88 66.85Z"/><circle class="disc" cx="156" cy="128" r="64"/></svg>
     <h2 id="final-h" class="display" data-split>Your next application deserves its own resume.</h2>
     <p>Free. Private. Uses the Claude plan you already have.</p>
-    <div class="ctas"><a class="btn lg on-ink" href="app/#/home?demo=1"><i data-i="demo"></i>Try the demo</a><a class="btn lg ghost-ink" href="app/">Open Proxa <i data-i="right"></i></a></div>
+    <div class="ctas"><a class="btn lg on-ink" href="app/">Open Proxa <i data-i="right"></i></a><a class="btn lg ghost-ink" href="#start">How to set it up</a></div>
   </div>
 </section>
 </main>
 
 <footer class="foot"><div class="wrap foot-in">
   <div class="foot-brand"><svg class="mk lockup" viewBox="0 65 864.28 183" aria-hidden="true"><g transform="translate(-32.81 -10) scale(1.1719)"><path class="ring" d="M110.88 66.85A64 64 0 1 0 110.88 189.15A76 76 0 0 1 95.41 173.87A46 46 0 1 1 95.41 82.13A76 76 0 0 1 110.88 66.85Z"/><circle class="disc" cx="156" cy="128" r="64"/></g><path class="wm" transform="translate(277 0)" d="M0 80H24V248H0ZM0 140.0A60 60 0 1 1 120 140.0A60 60 0 1 1 0 140.0ZM24 140.0A36 36 0 1 0 96 140.0A36 36 0 1 0 24 140.0ZM140 80H164V200H140ZM140 140.0A60 60 0 0 1 200 80V104A36 36 0 0 0 164 140.0ZM218 140.0A60 60 0 1 1 338 140.0A60 60 0 1 1 218 140.0ZM242 140.0A36 36 0 1 0 314 140.0A36 36 0 1 0 242 140.0ZM352 80H384L453.28 200H421.28ZM421.28 80H453.28L384 200H352ZM467.28 140.0A60 60 0 1 1 587.28 140.0A60 60 0 1 1 467.28 140.0ZM491.28 140.0A36 36 0 1 0 563.28 140.0A36 36 0 1 0 491.28 140.0ZM563.28 80H587.28V200H563.28Z"/></svg><span class="sr-only">Proxa</span><p>A resume for every job, built only from yours.</p></div>
-  <nav class="foot-links" aria-label="Footer"><a href="app/">Open Proxa</a><a href="app/#/home?demo=1">Try the demo</a><a href="https://github.com/Vrajesh-works/agent-proxa">Source on GitHub</a></nav>
-  <p class="fine">Proxa is an independent project, not affiliated with Anthropic or Google. Job listings come from each company's public job board. Type: Inter (SIL Open Font License). Icons: Solar by 480 Design (CC BY 4.0). Screens are from the demo account.</p>
+  <nav class="foot-links" aria-label="Footer"><a href="app/">Open Proxa</a><a href="https://github.com/Vrajesh-works/agent-proxa">Source on GitHub</a></nav>
+  <p class="fine">Proxa is an independent project, not affiliated with Anthropic or Google. Job listings come from each company's public job board. Type: Inter (SIL Open Font License). Icons: Solar by 480 Design (CC BY 4.0). Screens use a fictional sample resume.</p>
 </div></footer>
 
 <script src="vendor/gsap-3.15.1/gsap.min.js" defer></script>

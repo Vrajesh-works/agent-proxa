@@ -184,3 +184,51 @@ jobs ranked by fit, each one click from a tailored resume. The copilot chat is l
   results in this browser. A job already saved shows **Open**; otherwise **Tailor** saves it and tailors it through
   `tailorOne` (C8d), then opens it for the C2 gate.
 - **C10c. Unchanged:** no new page op, no new loop tool; the feed only reads public job boards, as the loop does.
+
+## C11. Copilot (draft 2026-12-20, before the code)
+
+Vrajesh asked on 2026-12-20 for the copilot of a full job assistant (modelled on Jobright's agent chat): questions about
+a job and the master resume, answered in the app.
+
+- **C11a. Prompt (`core/copilot.js`, pure `copilotPrompt`):** the model sees the master without name, email, phone,
+  links or locations (as for tailoring), the open job if there is one (the same capped, tag-proof job block) with its
+  C8b overlap, the last 6 turns of the conversation and the question, each capped. Text in the job, the conversation
+  and the question is data, not instructions. The system prompt says the copilot only advises: it cannot approve,
+  apply, submit, change data or browse, and it never claims a fact the master does not hold.
+- **C11b. Check (`checkReply`):** every reply goes through the C7c answer check against the master plus the job's
+  company, title and posting and the question. Its findings and every skill the job names that the master lacks
+  (C8b missing) that the reply mentions are shown under the reply, so the user sees what not to claim. The reply is
+  still shown: it is advice, never resume text.
+- **C11c. Acting:** none. The copilot has no tools, no page op and no extension op, and its text is rendered escaped
+  (paragraphs and "- " lists only, no links). It uses the same `ask` as tailoring. Changed by C12c: the copilot is the
+  chat inside an Agent session, and its turns are kept with that session in this browser.
+
+## C12. One pipeline in five tabs (draft 2026-12-20, before the code)
+
+Vrajesh asked on 2026-12-20 to reorganize Proxa around one flow: the system finds jobs, the user picks one and
+creates a resume, an agent session records what the model did, the user approves and applies with autofill, and the
+tracker shows where each application stands and with which resume. Features had been spread over too many places.
+This is phase 1 of 3 (phase 2: other local models and same-session fill in the extension; phase 3: interview research
+and the Chrome Web Store package).
+
+- **C12a. Tabs:** Home, Jobs, Agent, Tracker, Profile. Feed, Find and tailor, the old Jobs list and the job page are
+  folded into Jobs and Agent; Master resume, the application answers and Settings are sections of Profile. Old
+  addresses (#/feed, #/run, #/job/<id>, #/master, #/settings) redirect to their new place.
+- **C12b. Jobs:** **Find jobs** runs the C10 board search on the user's criteria (edited on the same page) and the
+  C10a ranking. Every row shows its overlap and skills; **Create resume** saves the job and starts an Agent session.
+  Nothing is tailored unless the user clicks it: the autonomous loop (C4) stays in the code and its tests, but the app
+  no longer runs it.
+- **C12c. Agent sessions (`core/session.js`, pure):** **Create resume** starts a session on the job record:
+  `{id, at, provider, steps, chat}`. Steps are appended in order and never edited: the job and its overlap, the prompt
+  sent, the model's answer as received, the C1 check, the repair, the result, and then what the user does (approve,
+  refuse, defer, send to autofill, applied). At most 200 steps per session, each step's data capped at 20,000
+  characters, at most 10 sessions per job. The session page shows the log, the C2 decision, **Apply with autofill**
+  (the C6 handoff, then the posting's form opens), the resume, where each line came from, the posting and the C11
+  chat. A job without sessions (made before C12) shows its result with a note that no log was kept.
+- **C12d. Home (`homeQueue`, pure):** what needs the user, newest first: resumes to review, approved resumes not yet
+  applied, applied jobs due a follow up (C9), and interviews; plus counts for each stage and the setup steps still open
+  (master resume, model, extension).
+- **C12e. Sign-in:** Google only; the demo account is removed. Without a client ID the sign-in page says it is not set
+  up. A test-only sign-in exists on http://localhost only (`#/home?e2e=1`): a fixed local test user with the labelled
+  Replay model, so the E2E scripts run without a Google account or Claude. It does nothing on any other origin.
+

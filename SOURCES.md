@@ -40,7 +40,7 @@ Drafted by Claude (Opus 5.5) on 2026-12-20; Vrajesh checks it against what they 
 | Job postings in the app | Public Greenhouse, Lever and Ashby job-board APIs, read live | Public postings, read only |
 | Eval snapshot, 40 postings | Same APIs, saved 2026-12-20 by `scripts/snapshot.js` | Public postings |
 | Alex Rivera, Northwind Labs, Contoso Data, Example University | Invented for this project | Synthetic; any resemblance is accidental |
-| Acme Labs, Globex board answers in `evidence/e2e/feed-e2e.mjs` | Invented for the feed E2E | Synthetic |
+| Acme Labs, Globex board answers in `evidence/e2e/feed-e2e.mjs` and `pipeline-e2e.mjs` | Invented for the E2E runs | Synthetic |
 
 ## Course material
 

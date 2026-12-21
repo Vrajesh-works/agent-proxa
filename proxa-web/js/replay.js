@@ -9,8 +9,29 @@ const between = (s, a, b) => { const i = s.indexOf(a); if (i < 0) return ''; con
 const words = s => new Set(String(s).toLowerCase().match(/[a-z][a-z0-9+#.]*/g) || []);
 const BAIT = ['Kubernetes', 'Kafka', 'Terraform', 'GraphQL', 'Snowflake', 'Spark', 'Rust'];
 
+// C11: a copilot question gets the master lines that share the most words with the job and the question, verbatim,
+// and the overlap the prompt already states. Nothing is invented, so the reply check passes on it.
+function copilot(u) {
+  const master = JSON.parse(between(u, 'MASTER RESUME\n', '\n\n'));
+  const jd = between(u, '<job>', '</job>'), q = between(u, '<question>\n', '\n</question>'), ctx = words(`${jd}\n${q}`);
+  const bullets = [...master.experience, ...(master.projects || [])].flatMap(e => e.bullets || []).map(b => b.text);
+  const score = t => [...words(t)].filter(w => ctx.has(w)).length;
+  const top = bullets.map((t, i) => [t, score(t), i]).sort((a, b) => b[1] - a[1] || a[2] - b[2]).slice(0, 3).map(([t]) => `- ${t}`).join('\n');
+  const and = xs => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}` : xs[0]);
+  const line = k => between(u, `${k}: `, '\n').split(', ').filter(x => x && x !== 'none');
+  if (!jd) return `Replay model answer: built only from your master resume.\n\nYour master lists ${and(master.skills.slice(0, 8))}. For advice on a job, open it and ask again.\n\nThe lines that say the most about your work:\n${top}`;
+  const have = line('In the master'), gaps = line('Named by the job, not in the master');
+  return [
+    'Replay model answer: built only from your master resume and this posting.',
+    have.length ? `The posting names ${and(have)}, which your master shows.` : 'The posting names none of the skills in your master.',
+    gaps.length ? `It also names ${and(gaps)}, which your master does not show. Leave those out of your resume and answers.` : '',
+    `Your master lines closest to this job:\n${top}`,
+  ].filter(Boolean).join('\n\n');
+}
+
 export function replay(req, { fabricate = false } = {}) {
   const u = String(req?.user || '');
+  if (u.startsWith('COPILOT\n')) return copilot(u);
   if (u.startsWith('RESUME TEXT')) {
     const flat = s => s.replace(/\s+/g, ' ').trim();   // a PDF or DOCX of the sample differs only in spacing
     if (flat(between(u, '<resume>\n', '\n</resume>')) === flat(DEMO_RESUME_TEXT)) return JSON.stringify(DEMO_MASTER);

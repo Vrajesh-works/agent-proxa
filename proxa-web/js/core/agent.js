@@ -13,7 +13,7 @@ export const budgetOf = b => Object.fromEntries(Object.entries(DEFAULT_BUDGET).m
 class Deadline extends Error {}
 
 // Only what tailoring needs goes to the model: no name, email, phone, links or locations.
-const forModel = m => ({
+export const forModel = m => ({
   summary: m.summary, skills: m.skills,
   experience: (m.experience || []).map(e => ({ id: e.id, company: e.company, title: e.title, bullets: e.bullets })),
   projects: (m.projects || []).map(p => ({ id: p.id, name: p.name, stack: p.stack, bullets: p.bullets })),
@@ -32,8 +32,8 @@ Rules:
 
 // Untrusted text cannot close or open our data blocks (review R38), and every field is length-capped.
 // Untrusted text cannot form any tag: angle brackets become look-alike characters (S9: stripping was bypassable by nesting).
-const clean = (s, n) => String(s || '').replace(/</g, '‹').replace(/>/g, '›').slice(0, n);
-const jobBlock = job => `<job>\nTitle: ${clean(job.title, 200)}\nCompany: ${clean(job.company, 200)}\nLocation: ${clean(job.location, 200)}\n\n${clean(job.description, 8000)}\n</job>`;
+export const clean = (s, n) => String(s || '').replace(/</g, '‹').replace(/>/g, '›').slice(0, n);
+export const jobBlock = job => `<job>\nTitle: ${clean(job.title, 200)}\nCompany: ${clean(job.company, 200)}\nLocation: ${clean(job.location, 200)}\n\n${clean(job.description, 8000)}\n</job>`;
 
 export const tailorPrompt = (master, job, bannedWords) => ({
   system: SYSTEM(bannedWords),

@@ -106,3 +106,25 @@ Defects found while taking these, and fixed before the commit that added them:
 - With nine items the phone tab bar overlapped its labels; Profile and Settings are now icons in the phone top bar.
 - On a phone the feed row squeezed the title into a narrow column; the row now wraps under the score.
 - The legend called the matched skills green; they are blue, and the legend now says filled.
+
+One pipeline in five tabs (C12), run by Claude on 2026-12-20 with `pipeline-e2e.mjs` (log: `../28-e2e-c12.txt`). Local test
+mode on http://localhost (`#/home?e2e=1`): a local test user and the labelled Replay model. The sample resume is the fictional
+Alex Rivera; the Lever and Ashby answers for Acme Labs and Globex are invented in the script. The demo account was removed in
+C12, so the scripts above that open `?demo=1` no longer run as written; `pipeline-e2e.mjs` covers the same app paths.
+
+| File | What it shows |
+|---|---|
+| e2e-50-sign-in.png | C12e: sign-in is Google only; with no client ID the page says it is not set up |
+| e2e-51-profile-master.png | C12a: Profile with its four sections; the master resume confirmed |
+| e2e-52-jobs.png | C12b: Jobs with the search folded, matches ranked, Create resume on each |
+| e2e-53-agent-log.png, e2e-57-agent-dark.png | C12c: an Agent session's log, with the exact prompt sent opened (light; dark after approval) |
+| e2e-54-agent-chat.png | C11, C12c: the chat inside the session, answered from master lines and labelled as the Replay model |
+| e2e-55-tracker.png | C12: the tracker card links to the resume used; moved to Applied |
+| e2e-56-home.png, e2e-59-home-mobile.png | C12d: Home with the setup step left, the stage counts and the queue |
+| e2e-58-jobs-mobile.png | C12: Jobs on a phone with the five-tab bar |
+
+Defects found while taking these, and fixed before the commit that added them:
+- The Home tile "Ready to apply" wrapped onto two lines and pushed its number down; it is now "To apply".
+- The tracker card's "Resume approved" link with its date wrapped; it is now "View resume".
+- The sign-in page still described the old automatic loop; it now describes picking a job.
+
