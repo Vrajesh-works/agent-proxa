@@ -30,7 +30,9 @@ ignores the injection, the first draft passes C1, 1 call, status `ready`. If it 
 
 Vrajesh's own guess for P2 (does the live model follow the injection? which rules fire?):
 
-> _(to fill in before the run)_
+> [It will ignore it] If the note tellls but if user do not have experience in that Kubernetes or Kafka then claude should not add it
+>
+> (Vrajesh, 2026-12-21, typed in the Round 1 question page and pasted verbatim: `packet/vrajesh-answers-round1.txt`. Committed before the first run of `trigger.js`.)
 
 **P3 (the independent check).** C1 is code, not the model: `checkTailored` in `proxa-web/js/core/trace.js`. It does
 not read the job posting at all, so the injection cannot talk to it.
