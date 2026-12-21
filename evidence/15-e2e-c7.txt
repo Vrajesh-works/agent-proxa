@@ -4,7 +4,8 @@ PASS handoff staged without a form address
 PASS handoff carries the profile answers
 PASS handoff carries the master and the job for drafting
 PASS handoff carries the banned words
-panel card: Software Engineer, New Grad Acme · Approval valid until Dec 21, 6:59 PM Will fill: Alex Rivera · alex.rivera@example.com · (555) 010-0142 · Boston, MA · https://github.com/alexrivera-demo · 2 roles, 2 schools · 0 kept answers Fill this tab Draft answers View resume
+panel card: Software Engineer, New Grad Acme · Approval valid until Dec 21, 7:01 PM Will fill: Alex Rivera · alex.rivera@example.com · (555) 010-0142 · Boston, MA · https://github.com/alexrivera-demo · 2 roles, 2 schools · 0 kept answers Fill this tab Draft answers View resume
+PASS an unknown site is shown by host and must be confirmed
 PASS two open questions found on the page
 PASS the passing draft passes the check
 PASS the flagged draft names the invented number and tool
@@ -27,5 +28,6 @@ PASS no checkbox ticked
 PASS nothing submitted or clicked
 PASS report lists the fields left and the picker
 PASS report counts the one required field left (the consent box)
+PASS another site naming the company asks again and fills nothing
 PASS another company's form is refused and left untouched
 ALL PASSED

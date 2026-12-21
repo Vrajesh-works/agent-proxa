@@ -227,6 +227,8 @@ test('C7b sameCompany: the page must name the job\'s company', () => {
   assert.ok(!sameCompany(page('Software Engineer | Careers at Initech', 'https://initech.wd1.myworkdayjobs.com/job/1'), 'Acme Corp'));
   assert.ok(!sameCompany(page('Acmeco careers', 'https://acmeco.com/jobs'), 'Acme'), 'whole words only');
   assert.ok(!sameCompany(page('Careers', 'https://example.com'), ''));
+  // Security review of 2742b7f: the address path is the page's own text, so it is not read (only the host).
+  assert.ok(!sameCompany(page('Apply now', 'https://jobs-portal.example/acme/apply'), 'Acme'), 'path is ignored');
 });
 
 // ---- C7c checkAnswer ----

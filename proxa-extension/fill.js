@@ -167,14 +167,15 @@
     return host + x.pathname.replace(/\/(apply|application)\/?$/, '').replace(/\/+$/, '');
   };
   const sameForm = (tabUrl, formUrl) => { try { return formKey(tabUrl) === formKey(formUrl); } catch { return false; } };
-  // Without a known form address, the page must name the job's company as whole words in its title, address or heading.
+  // Without a known form address, the page must name the job's company as whole words in its host, title or heading.
+  // A hint against a wrong-company mistake, not proof of origin: the side panel also has the user confirm the site.
   const SUFFIX = new Set(['inc', 'incorporated', 'corp', 'corporation', 'co', 'company', 'llc', 'ltd', 'limited', 'plc', 'gmbh', 'pbc', 'lp', 'llp', 'ag']);
   const flat = s => String(s || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
   function sameCompany(page, company) {
     const words = flat(company).split(' ').filter(w => w && !SUFFIX.has(w));
     if (!words.length) return false;
     let where = '';
-    try { const u = new URL(page.url); where = `${u.hostname} ${u.pathname}`; } catch { /* no address: title and heading only */ }
+    try { where = new URL(page.url).hostname; } catch { /* no address: title and heading only */ }
     const hay = ` ${flat(`${page.title || ''} ${page.heading || ''} ${where}`)} `;
     return hay.includes(` ${words.join(' ')} `) || (words.length > 1 && hay.includes(` ${words.join('')} `));
   }

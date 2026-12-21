@@ -24,6 +24,7 @@ The jobs are real public postings read live from the Greenhouse and Ashby boards
 | e2e-28-profile.png | C7: the Profile page with answers set (authorization, sponsorship, start date, salary, veteran) and the history autofill reads from the master |
 | e2e-29-sidepanel-drafts.png | C7: Draft answers. One draft passes and is kept; the other has an invented number and tool, is flagged, and cannot be kept as written |
 | e2e-30-form-filled.png | C7: the invented Acme form (`c7-form.html`) after Fill: contact, both experience blocks, education selects, profile questions, kept answers; how-did-you-hear, referrer, the picker and every checkbox left |
+| e2e-33-sidepanel-confirm-site.png | C7b: a site that is not a known form address is shown by its host name and must be confirmed before Proxa reads or fills it (added after the security review of 2742b7f) |
 | e2e-31-sidepanel-report.png, e2e-32-sidepanel-report-dark.png | C7: the report: fields filled, fields left by label, the click-only picker, required fields still empty |
 
 The C7 shots come from `autofill-everywhere-e2e.mjs` (log: `evidence/15-e2e-c7.txt`), with two test shims described at

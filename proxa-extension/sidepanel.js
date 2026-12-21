@@ -62,9 +62,10 @@ async function renderFills() {
     const bytes = Uint8Array.from(atob(list[b.dataset.view].pdf.base64), c => c.charCodeAt(0));
     chrome.tabs.create({ url: URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })) });
   });
-  const fail = e => say(`<span class="bad">${esc(e.message)}</span>`);
-  document.querySelectorAll('[data-fill]').forEach(b => b.onclick = () => fillTab(list[b.dataset.fill]).catch(fail));
-  document.querySelectorAll('[data-draft]').forEach(b => b.onclick = () => draft(list[b.dataset.draft], $(`dr-${b.dataset.draft}`), b).catch(fail));
+  const act = run => run().catch(e => e.confirm ? askOrigin(e.rec, e.confirm, () => act(run)) : say(`<span class="bad">${esc(e.message)}</span>`));
+  const withRec = r => e => { e.rec = r; throw e; };
+  document.querySelectorAll('[data-fill]').forEach(b => b.onclick = () => { const r = list[b.dataset.fill]; act(() => fillTab(r).catch(withRec(r))); });
+  document.querySelectorAll('[data-draft]').forEach(b => b.onclick = () => { const r = list[b.dataset.draft]; act(() => draft(r, $(`dr-${b.dataset.draft}`), b).catch(withRec(r))); });
   $('fill-clear').onclick = async () => { await chrome.storage.local.set({ fills: {} }); say(''); renderFills(); };
 }
 
@@ -80,10 +81,27 @@ async function target(r) {
   await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['fill.js'] });
   if (rec.formUrl) {
     if (!globalThis.proxaSameForm(tab.url, rec.formUrl)) throw new Error(`This tab is not the application form for ${rec.title} at ${rec.company}. Click Open form, then try again.`);
-  } else if (!globalThis.proxaSameCompany(await run(() => globalThis.proxaPage()), rec.company)) {
-    throw new Error(`This page does not name ${rec.company}, so Proxa will not put this resume on it. Open ${rec.company}'s application form, then try again.`);
+  } else {
+    if (!globalThis.proxaSameCompany(await run(() => globalThis.proxaPage()), rec.company)) {
+      throw new Error(`This page does not name ${rec.company}, so Proxa will not put this resume on it. Open ${rec.company}'s application form, then try again.`);
+    }
+    // A page controls its own title and heading, so the user confirms the site itself, once per approval (C7b).
+    const origin = new URL(tab.url).origin;
+    if (rec.origin !== origin) throw Object.assign(new Error('Confirm the site first.'), { confirm: origin });
   }
   return { rec, run };
+}
+function askOrigin(r, origin, retry) {
+  const host = new URL(origin).host;
+  say(`<p>Proxa does not know ${esc(r.company)}'s form address. This tab is on <b>${esc(host)}</b>.</p>
+    <p>Use it only if this is ${esc(r.company)}'s own application site. Proxa will fill for <b>${esc(r.title)}</b> on this site only.</p>
+    <div class="row"><button id="origin-ok">Yes, use ${esc(host)}</button><button class="sec" id="origin-no">Cancel</button></div>`);
+  $('origin-ok').onclick = async () => {
+    const { fills: all = {} } = await chrome.storage.local.get('fills');
+    if (all[r.jobId]) { all[r.jobId].origin = origin; await chrome.storage.local.set({ fills: all }); }
+    say(''); retry();
+  };
+  $('origin-no').onclick = () => say('');
 }
 
 // C7e: what was filled, what was left (by label), click-only pickers, and the required fields still empty.

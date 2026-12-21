@@ -37,6 +37,7 @@ const ctx = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), 'p
 });
 ctx.setDefaultTimeout(15000);
 await ctx.route('https://careers.acme-fixture.test/**', r => r.fulfill({ contentType: 'text/html', body: FORM }));
+await ctx.route('https://acme.lookalike-fixture.test/**', r => r.fulfill({ contentType: 'text/html', body: FORM }));
 await ctx.route('https://careers.initech-fixture.test/**', r => r.fulfill({ contentType: 'text/html', body: FORM.replaceAll('Acme', 'Initech') }));
 const log = (...a) => console.log(...a);
 const shot = (p, name, opts = {}) => p.screenshot({ path: join(HERE, name), ...opts });
@@ -92,7 +93,7 @@ try {
   await panel.goto(`chrome-extension://${extId}/sidepanel.html`);
   await panel.evaluate(reply => {   // shim 2
     const query = chrome.tabs.query.bind(chrome.tabs);
-    chrome.tabs.query = () => query({ url: ['https://*.acme-fixture.test/*', 'https://*.initech-fixture.test/*'] });
+    chrome.tabs.query = () => query({ url: ['https://*.acme-fixture.test/*', 'https://*.initech-fixture.test/*', 'https://*.lookalike-fixture.test/*'] });
     const sendMessage = chrome.runtime.sendMessage.bind(chrome.runtime);
     chrome.runtime.sendMessage = m => (m?.op === 'claude' ? Promise.resolve({ ok: true, data: { text: reply } }) : sendMessage(m));
   }, REPLY);
@@ -101,6 +102,12 @@ try {
 
   // Draft answers: the passing draft can be kept; the flagged one cannot until it is rewritten.
   await panel.click('[data-draft="0"]');
+  // The site is not a known form address: the user confirms it first, seeing its host name (security review of 2742b7f).
+  await panel.waitForSelector('#origin-ok');
+  const ask = (await panel.locator('#fill-st').innerText()).replace(/\s+/g, ' ');
+  expect('an unknown site is shown by host and must be confirmed', /careers\.acme-fixture\.test/.test(ask) && await panel.locator('.draft').count() === 0, ask);
+  await shot(panel, 'e2e-33-sidepanel-confirm-site.png');
+  await panel.click('#origin-ok');
   await panel.waitForSelector('.draft:nth-child(2) textarea');
   const drafts = panel.locator('.draft');
   expect('two open questions found on the page', await drafts.count() === 2, await drafts.count());
@@ -154,6 +161,15 @@ try {
   await panel.mouse.move(0, 0); await panel.waitForTimeout(400);   // let the theme's color transitions finish
   await shot(panel, 'e2e-32-sidepanel-report-dark.png', { fullPage: true });
   await panel.emulateMedia({ colorScheme: 'light' });
+
+  // The same form on another site that also names Acme: asks again instead of filling.
+  await form.goto('https://acme.lookalike-fixture.test/apply');
+  await panel.click('[data-fill="0"]');
+  await panel.waitForSelector('#origin-ok');
+  const again = (await panel.locator('#fill-st').innerText()).replace(/\s+/g, ' ');
+  const notFilled = await form.evaluate(() => document.getElementById('fn').value === '');
+  expect('another site naming the company asks again and fills nothing', /acme\.lookalike-fixture\.test/.test(again) && notFilled, again);
+  await panel.click('#origin-no');
 
   // The same form under another company's name: refused before anything is filled.
   await form.goto('https://careers.initech-fixture.test/apply');
