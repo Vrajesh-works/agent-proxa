@@ -54,4 +54,24 @@ Autofill (C6), run by Claude on 2026-12-20, fictional data only:
   - Refuse in the app removed it from the extension.
 - Not covered by these runs: Chrome's permission prompt, and a fill on a live job site. Both need a person at a real Chrome.
 
+Job page panel (C8), run by Claude on 2026-12-20 with `job-panel-e2e.mjs` (log: `../18-e2e-c8.txt`), fictional data only, against the invented
+posting `c8-job.html` and three variants of it. The same two shims as the C7 run. The side panel shots show only its This job section,
+because the Connection card below it names the Claude account of whoever runs the script.
+
+| File | What it shows |
+|---|---|
+| e2e-34-sidepanel-job-empty.png | C8: the master is synced, no job read yet |
+| e2e-35-sidepanel-job.png, e2e-36-sidepanel-job-dark.png | C8: Read this job on a page with schema.org JobPosting data: 73% skill overlap (8 of 11), the screen notes, the skills in the master and the three it lacks |
+| e2e-37-app-job-from-page.png | C8d: after Tailor in Proxa, the app took the job at #/inbox, tailored it with the Replay model and opened it for the gate |
+| e2e-38-sidepanel-job-screened.png | C8b: a posting that asks for a clearance shows why the criteria would skip it |
+| e2e-39-app-job-skipped.png | C8d: that posting saved as skipped with its reason and a Tailor this job button; nothing was tailored until it was clicked |
+
+Defects found while taking these, and fixed before the commit that added them:
+- Tailor in Proxa did nothing when the panel was opened as a tab: the background refused the panel's own ops from any tab. It now
+  recognizes its own pages by the sender address Chrome sets (`allowed`, C8e), which also ends the "Not allowed" artifact above.
+- The "Sent to Proxa" line vanished at once: the app's sync on start re-rendered the panel. It now re-renders only when the master,
+  criteria or banned words change.
+- Job descriptions lost their list bullets, then showed a blank line between bullets; list items are now "- " lines.
+- The skipped job's screenshot caught the page mid fade-in; the script now waits for it.
+
 Seen and not fixed (recorded for the evaluation): "Remote - Estonia" passed the US-only screen, the same gap as "Belgrade, Serbia" in the eval snapshot.

@@ -3,7 +3,7 @@
 import { makeOpts, quickReject, screen } from '../finder.js';
 
 // Skills of 3 letters or fewer ("Go", "R", "C") must match their exact case, so the word "go" is not the language (R27).
-const skillRe = k => new RegExp('(?<![A-Za-z0-9])' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![A-Za-z0-9])', k.length <= 3 ? '' : 'i');
+export const skillRe = k => new RegExp('(?<![A-Za-z0-9])' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![A-Za-z0-9])', k.length <= 3 ? '' : 'i');
 const minOf = c => Number.isFinite(Number(c.minSkills)) && Number(c.minSkills) > 0 ? Number(c.minSkills) : 2;
 
 // Title, company, location and age only: cheap, needs no job description (the loop runs it before reading one, R24).

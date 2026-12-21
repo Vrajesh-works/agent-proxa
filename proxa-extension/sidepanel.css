@@ -107,6 +107,30 @@ textarea:focus{outline:0;border-color:var(--text)}
 .keep input:focus-visible{outline:0;box-shadow:var(--focus)}
 .keep:has(input:disabled){color:var(--text-3);cursor:not-allowed}
 
+/* This job (C8): the posting, its skill overlap, and the skills on each side. */
+#jb .row{display:flex;flex-wrap:wrap}
+#jb .jt{margin:2px 0 0;font-size:15px;font-weight:600;letter-spacing:-.01em;line-height:1.3;color:var(--text)}
+#jb .jt + .mut{margin-top:2px}
+#jb .guess{margin-top:8px}
+.fit{margin-top:12px;padding:12px;border-radius:12px;background:var(--subtle)}
+.fit .fit-num{display:flex;align-items:baseline;gap:8px;margin:0;color:var(--text)}
+.fit-num b{font-size:28px;font-weight:650;letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums}
+.fit-num span{font-size:12.5px;font-weight:600;color:var(--text-2)}
+.meter{height:6px;margin-top:10px;border-radius:99px;background:var(--border-strong);overflow:hidden}
+.meter span{display:block;height:100%;border-radius:inherit;background:var(--text)}
+.fit .mut{margin-top:8px}
+.fit .mut:first-child{margin-top:0}
+#jb .screen{margin-top:12px;font-size:12.5px;line-height:1.45}
+#jb .screen .warn::before{transform:translateY(-1px)}
+#jb .sub{margin-top:14px;font-size:12.5px;font-weight:600;color:var(--text-2)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 0;padding:0;list-style:none}
+.chips li{font-size:12px;font-weight:600;line-height:1;padding:6px 9px;border-radius:99px;border:1px solid var(--border-strong);color:var(--text-2)}
+.chips li.have{background:var(--good-bg);border-color:transparent;color:var(--good)}
+.chips li.gap{border-style:dashed}
+.chips + p.mut{margin-top:6px}
+#job-st:not(:empty){margin-top:12px;font-size:12.5px;line-height:1.45;color:var(--text-2)}
+#job-st .ok::before,#job-st .bad::before{transform:translateY(-1px)}
+
 /* Fill report (C7e). */
 #fill-st p + p,#fill-st ul + p,#fill-st details + p{margin-top:8px}
 #fill-st .sub{margin-top:10px;font-size:12.5px;font-weight:600;color:var(--text-2)}

@@ -10,7 +10,8 @@ import { GOOGLE_CLIENT_ID } from './config.js';
 import { extractText } from './upload.js';
 import { DEMO_MASTER, DEMO_RESUME_TEXT } from './demo.js';
 import { DEFAULTS as FIND, searchBoards, greenhouseDetail } from './finder.js';
-import { runLoop, budgetOf, parseTailored } from './core/agent.js';
+import { runLoop, tailorOne, budgetOf, parseTailored } from './core/agent.js';
+import { fit } from './core/match.js';
 import { guard } from './core/policy.js';
 import { normalizeMaster, masterPrompt } from './core/master.js';
 import { checkMasterSource } from './core/trace.js';
@@ -63,6 +64,16 @@ const getCriteria = async () => ({ ...Object.fromEntries(CRIT_KEYS.map(k => [k, 
 const getBudget = async () => budgetOf(await db.kvGet('budget', {}));
 // C6c: a new decision on a job, or a new master, removes handoffs the extension holds. No extension, nothing to remove.
 const unstage = p => (conn.extension ? bridge.call('unstage', p, 5000).catch(() => {}) : Promise.resolve());
+// C8c: the extension scores job pages against the confirmed master, so it gets a fresh copy whenever the master, the
+// criteria or the banned words change, and drops it on sign out and Delete all data.
+const forgetExt = () => (conn.extension ? bridge.call('forget', {}, 5000).catch(() => {}) : Promise.resolve());
+async function syncExt() {
+  if (!conn.extension) return;
+  const m = await getMaster();
+  if (!m) return forgetExt();
+  await bridge.call('sync', { master: m, criteria: await getCriteria(), bannedWords: (await db.getSettings()).bannedWords }, 5000).catch(() => {});
+}
+const signOut = async () => { await forgetExt(); auth.signOut(); toast('Signed out'); showAuth(); };
 
 let conn = { ready: false };
 async function refreshConn() {
@@ -135,6 +146,9 @@ async function jobPage(id) {
   let tab = html ? 'resume' : 'jd';
 
   const decisionCard = () => {
+    if (job.status === 'skipped' && job.source === 'page') return `<div class="card pad"><h3 style="font-size:14px">Not tailored yet</h3>
+      <p class="t2" style="margin-top:6px;font-size:13px">${/^not tailored/.test(job.reason) ? `${esc(job.reason.replace(/^not tailored: /, 'Last try failed: '))}.` : `Your criteria would skip it: ${esc(job.reason)}.`} You sent it from the extension, so you can still have Proxa write a resume for it.</p>
+      <button class="btn pri" id="d-tailor" style="margin-top:14px" ${master ? '' : 'disabled'}>${icon('run')}Tailor this job</button></div>`;
     if (job.status === 'skipped') return `<div class="card pad"><h3 style="font-size:14px">Skipped by the loop</h3><p class="t2" style="margin-top:6px;font-size:13px">Reason: ${esc(job.reason)}. No resume was written and no Claude call was spent.</p></div>`;
     const d = job.decision, valid = gate?.valid;
     const state = !d ? `<p class="t2" style="font-size:13px">${job.status === 'ready' ? 'This resume passed the truthfulness check. Read it, then decide.' : 'This resume still fails the truthfulness check, so it cannot be approved. You can refuse or defer it.'}</p>`
@@ -208,6 +222,12 @@ async function jobPage(id) {
       jobPage(id);
     } catch (e) { toast(e.message, 'err'); }
   };
+  $('#d-tailor') && ($('#d-tailor').onclick = async () => {
+    const b = $('#d-tailor'); b.disabled = true; b.innerHTML = '<span class="spin"></span>Tailoring';
+    try { const st = await tailorPageJob(id); toast(st === 'ready' ? 'Ready for your review' : 'The resume still fails the truthfulness check'); }
+    catch (e) { toast(e.message, 'err'); }
+    jobPage(id);
+  });
   $('#d-approve') && ($('#d-approve').onclick = () => decideAs('approve'));
   $('#d-refuse') && ($('#d-refuse').onclick = () => decideAs('refuse'));
   $('#d-defer') && ($('#d-defer').onclick = () => decideAs('defer'));
@@ -233,6 +253,46 @@ async function jobPage(id) {
       toast(rec.formUrl ? 'Sent to the Proxa extension. On the form, open the side panel and click Fill.' : 'Sent to the Proxa extension. Open the application form, then click Fill in the side panel.');
     } catch (e) { e.reason ? invalid(e.reason) : toast(e.message, 'err'); }
   });
+}
+
+/* ---------------- a job sent from the extension (C8d) ---------------- */
+// The side panel keeps one pending job; this page takes it, saves it as a job (the same address is the same job) and
+// tailors it through tailorOne, the loop's own path, then opens it for the C2 gate. A job the C5 screens drop is saved
+// as skipped and tailored only when the user asks on its page.
+const pageJobId = async url => `pg:${(await sha256(url)).slice(0, 24)}`;
+async function tailorPageJob(id) {
+  const job = await db.jobGet(id), master = await getMaster(), s = await db.getSettings();
+  if (!master) throw new Error('Confirm your master resume first');
+  const r = await tailorOne({ job, master, ask, bannedWords: s.bannedWords });
+  const { decision, ...rest } = job;   // a new resume needs a new decision
+  await db.jobPut({ ...rest, status: r.status, reason: '', tailored: r.tailored, raw: r.raw, problems: r.problems, matched: fit(job, master).matched,
+    repaired: r.firstProblems, provider: s.provider, added: Date.now() });
+  counts();
+  if (r.repairError) toast(`The repair call failed (${r.repairError.message}), so the first draft is kept`, 'err');
+  return r.status;
+}
+async function inbox() {
+  const box = (h, body) => { view.innerHTML = `<div class="fade"><div class="head"><div><h1>${esc(h)}</h1></div></div><div class="card pad inbox">${body}</div></div>`; };
+  const master = await getMaster();
+  if (!master) return box('Job from the extension', `<p class="t2">Confirm your master resume first. Every tailored resume is built only from it. The job stays in the extension for an hour.</p><a class="btn pri" href="#/master" style="margin-top:14px">${icon('file')}Master resume</a>`);
+  box('Job from the extension', '<p class="flex t2"><span class="spin"></span>Taking the job from the Proxa extension</p>');
+  let j = null;
+  try { await bridge.call('here', {}, 1500); j = await bridge.call('inbox', {}, 5000); } catch { j = null; }
+  if (!j || !safeUrl(j.url)) {
+    return box('Nothing waiting', `<p class="t2">No job is waiting from the extension. Open a job posting, then in the Proxa side panel click <b>Read this job</b> and <b>Tailor in Proxa</b>. A job sent there waits for one hour.</p><a class="btn" href="#/jobs" style="margin-top:14px">${icon('briefcase')}Jobs</a>`);
+  }
+  const id = await pageJobId(j.url), old = await db.jobGet(id);
+  const open = () => location.replace(`#/job/${encodeURIComponent(id)}`);
+  if (old && old.description === j.description && old.status !== 'skipped') { toast('You already have this job. Here is its resume.'); return open(); }
+  const criteria = await getCriteria(), f = fit(j, master, criteria);
+  await db.jobPut({ id, company: j.company, title: j.title, location: j.location || '', url: safeUrl(j.url), description: j.description, posted: j.posted || 0,
+    source: 'page', from: j.from, status: 'skipped', reason: f.reason || 'not tailored yet', tailored: null, raw: '', problems: [], matched: f.matched, repaired: null, added: Date.now() });
+  counts();
+  if (f.reason) { toast(`Saved. Your criteria would skip it: ${f.reason}`); return open(); }
+  box(`Tailoring for ${j.title}`, `<p class="flex t2"><span class="spin"></span>Writing a resume for ${esc(j.title)} at ${esc(j.company)} from your master resume, then checking every line</p>`);
+  try { const st = await tailorPageJob(id); toast(st === 'ready' ? 'Ready for your review' : 'The resume still fails the truthfulness check'); }
+  catch (e) { const rec = await db.jobGet(id); await db.jobPut({ ...rec, reason: `not tailored: ${e.message}` }); toast(e.message, 'err'); }
+  open();
 }
 
 /* ---------------- find and tailor: the loop ---------------- */
@@ -298,6 +358,7 @@ async function saveCriteriaForm() {
   await db.kvSet('criteria', { roles: v('c-roles').value, exclude: v('c-exclude').value, skipCompanies: v('c-skip').value, hours: num('c-hours'), maxYears: num('c-years'),
     usOnly: v('c-us').checked, skipDefense: v('c-def').checked, minSkills: num('c-min'), boards: v('c-boards').value });
   await db.kvSet('budget', { maxJobs: num('b-jobs'), maxCalls: num('b-calls'), maxReads: num('b-reads'), maxMs: num('b-min') * 60e3 });
+  syncExt();
 }
 async function runPage() {
   const master = await getMaster(), c = await getCriteria(), b = await getBudget(), runs = await db.kvGet('runs', []);
@@ -329,7 +390,7 @@ async function runPage() {
   drawRun();
   $('#go').onclick = () => { if (!run?.running) startRun(); };
   $('#critform').onchange = $('#budgetcard').onchange = () => saveCriteriaForm();
-  $('#c-reset').onclick = async () => { await db.kvSet('criteria', {}); runPage(); toast('Criteria reset to the defaults'); };
+  $('#c-reset').onclick = async () => { await db.kvSet('criteria', {}); syncExt(); runPage(); toast('Criteria reset to the defaults'); };
   $$('[data-run]').forEach(tr => tr.onclick = tr.onkeydown = e => {
     if (e.type === 'keydown' && e.key !== 'Enter') return;
     const r = runs[Number(tr.dataset.run)];
@@ -426,6 +487,7 @@ function masterEditor(draft) {
         await db.kvSet('master', { master: m, text: draft.text, fileName: draft.fileName, confirmedAt: Date.now(), hash });
         await db.kvSet('draft', null);
         if (old?.hash !== hash) await unstage({ all: true });
+        syncExt();
         toast(old && old.hash !== hash ? 'Master confirmed. Approvals made with the old master no longer count.' : 'Master confirmed');
         master();
       } catch (e) { toast(e.message, 'err'); }
@@ -508,12 +570,12 @@ async function settings() {
   const save = async patch => { await db.kvSet('settings', { ...(await db.getSettings()), ...patch }); await refreshConn(); renderTop(); };
   $$('[name=prov]').forEach(r => r.onchange = () => save({ provider: r.value }).then(() => toast(r.value === 'replay' ? 'Replay model on' : 'Using Claude')));
   $('#s-fab').onchange = e => save({ fabricate: e.target.checked });
-  $('#s-ban').onchange = e => save({ bannedWords: e.target.value }).then(() => toast('Saved'));
+  $('#s-ban').onchange = e => save({ bannedWords: e.target.value }).then(() => { syncExt(); toast('Saved'); });
   $('#s-chk').onclick = () => settings();
   $('#s-theme').onclick = () => { toggleTheme(); settings(); };
   $('#s-seen').onclick = async () => { await db.kvSet('seen', []); toast('The next run can tailor jobs it has seen before'); };
-  $('#s-out').onclick = () => { auth.signOut(); toast('Signed out'); showAuth(); };
-  $('#s-wipe').onclick = async () => { if (!confirm('Delete your master resume, jobs, decisions and run logs from this browser? This cannot be undone.')) return; await db.wipeAll(); await unstage({ all: true }); auth.signOut(); toast('All your data was deleted'); showAuth(); };
+  $('#s-out').onclick = signOut;
+  $('#s-wipe').onclick = async () => { if (!confirm('Delete your master resume, jobs, decisions and run logs from this browser? This cannot be undone.')) return; await db.wipeAll(); await unstage({ all: true }); await forgetExt(); auth.signOut(); toast('All your data was deleted'); showAuth(); };
 }
 
 /* ---------------- sign in ---------------- */
@@ -580,7 +642,7 @@ function openMenu() {
   m.onclick = e => {
     const a = e.target.closest('[data-a]')?.dataset.a; if (e.target.closest('a')) return m.remove();
     if (a === 'theme') { toggleTheme(); m.remove(); }
-    if (a === 'out') { auth.signOut(); toast('Signed out'); showAuth(); }
+    if (a === 'out') signOut();
   };
   setTimeout(() => document.addEventListener('mousedown', function h(e) { if (!m.contains(e.target) && !e.target.closest('#me')) { m.remove(); document.removeEventListener('mousedown', h); } }), 0);
 }
@@ -591,7 +653,7 @@ function renderTop() {
   if (u?.demo) msgs.push('<b>Demo account.</b> A fictional master resume; the jobs are real public postings.');
   if (conn.replay) msgs.push('<b>Replay model is on.</b> Resumes are written by a seeded stand-in, not Claude.');
   el.innerHTML = msgs.length ? `<div class="demo-bar">${icon(conn.replay ? 'alert' : 'info')}<div class="grow">${msgs.join(' ')}</div>${u?.demo ? `<button class="btn sm" id="d-reset">${icon('refresh')}Reset demo</button>` : ''}${conn.replay ? '<a class="btn sm" href="#/settings">Settings</a>' : ''}</div>` : '';
-  $('#d-reset') && ($('#d-reset').onclick = async () => { if (run?.running) return toast('Wait for the run to finish', 'err'); await db.wipeAll(); await unstage({ all: true }); await seedDemo(); run = null; await refreshConn(); counts(); route(); toast('Demo reset'); });
+  $('#d-reset') && ($('#d-reset').onclick = async () => { if (run?.running) return toast('Wait for the run to finish', 'err'); await db.wipeAll(); await unstage({ all: true }); await seedDemo(); run = null; await refreshConn(); syncExt(); counts(); route(); toast('Demo reset'); });
 }
 async function enterApp() {
   const u = auth.current(); if (!u) return showAuth();
@@ -601,7 +663,7 @@ async function enterApp() {
   // Draw first: finding out that no extension is installed takes up to a second.
   conn = { ...conn, replay: (await db.getSettings()).provider === 'replay' }; conn.ready ||= conn.replay;
   renderMe(); counts(); route();
-  refreshConn().then(() => { renderTop(); if (/^#\/home|^#?$/.test(location.hash)) home(); }).catch(() => {});
+  refreshConn().then(() => { renderTop(); syncExt(); if (/^#\/home|^#?$/.test(location.hash)) home(); }).catch(() => {});
 }
 async function route() {
   const u = auth.current(); if (!u) return showAuth();
@@ -611,7 +673,7 @@ async function route() {
   $$('.nav[data-n]').forEach(a => a.classList.toggle('on', a.dataset.n === (page === 'job' ? 'jobs' : page || 'home')));
   window.scrollTo(0, 0);
   if (page === 'job') return jobPage(decodeURIComponent(arg || ''));
-  ({ home, jobs, run: runPage, master, profile, settings }[page] || home)();
+  ({ home, jobs, run: runPage, master, profile, settings, inbox }[page] || home)();
 }
 window.addEventListener('hashchange', route);
 // Test hook: #/...?demo=1 signs in as the demo user.

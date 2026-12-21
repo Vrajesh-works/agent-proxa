@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 
 const stub = new Proxy(function () {}, { get: (t, k) => (k === 'then' ? undefined : stub), apply: () => stub });
 globalThis.chrome = stub;
-const { fromApp, PAGE_OPS, ATS, handoffError, pdfIntact, MAX_PDF, cleanProfile, cleanFacts } = await import('../proxa-extension/background.js');
+const { fromApp, allowed, PAGE_OPS, ATS, handoffError, pdfIntact, MAX_PDF, cleanProfile, cleanFacts, cleanSync, cleanInbox, INBOX_MS } = await import('../proxa-extension/background.js');
 const { MASTER, JOB } = await import('./fixtures.js');
 const { profileFields } = await import('../proxa-web/js/core/profile.js');
 const plain = x => JSON.parse(JSON.stringify(x));
@@ -17,6 +17,20 @@ test('S1 only the Proxa app origins may call page ops', () => {
   for (const url of ['http://localhost:3000/', 'http://127.0.0.1:8080/', 'https://proxafor.me.evil.com/', 'http://proxafor.me/', 'https://www.evil.com/proxafor.me/', 'https://vrajesh-works.github.io/proxa/', 'https://vrajesh-works.github.io/', 'https://vrajesh-works.github.io/agent-proxa/app/',
     'https://evil.com/?x=http://localhost:8080/', 'not a url', undefined]) assert.ok(!fromApp({ url }), String(url));
 });
+// C8e: the extension's own pages may use every op (the side panel's stageJob, status, setKey...), also when opened as a
+// tab; Chrome sets sender.url. A tab that is not the extension may use only page ops, and only from the app.
+test('C8e every op from the extension\'s own pages; page ops only from the app; nothing else', () => {
+  const self = { id: 'ext', base: 'chrome-extension://ext/' };
+  assert.ok(allowed({ id: 'ext', url: 'chrome-extension://ext/sidepanel.html' }, 'stageJob', self), 'side panel');
+  assert.ok(allowed({ id: 'ext', url: 'chrome-extension://ext/sidepanel.html', tab: { id: 3 } }, 'setKey', self), 'side panel opened as a tab');
+  assert.ok(allowed({ id: 'ext', url: 'https://proxafor.me/app/', tab: { id: 1 } }, 'sync', self), 'the app, a page op');
+  assert.ok(!allowed({ id: 'ext', url: 'https://proxafor.me/app/', tab: { id: 1 } }, 'stageJob', self), 'the app, a panel op');
+  assert.ok(!allowed({ id: 'ext', url: 'https://evil.example/', tab: { id: 2 } }, 'ping', self), 'any other site');
+  assert.ok(!allowed({ id: 'other', url: 'chrome-extension://other/x.html' }, 'stageJob', self), 'another extension');
+  assert.ok(!allowed({ id: 'ext', url: 'https://evil.example/?chrome-extension://ext/', tab: { id: 2 } }, 'stageJob', self), 'an address that only mentions the extension');
+  assert.ok(!allowed({ id: 'ext' }, 'stageJob', self), 'no address');
+});
+
 // C6c changed this test (2026-12-20): it used to forbid running scripts in pages. Autofill needs `scripting`, but
 // job sites stay optional permissions the user grants in Chrome's own prompt; the only standing host is the Claude API.
 // C7b changed it again (2026-12-20): the optional permission covers any https site, requested at the user's first click
@@ -28,7 +42,7 @@ test('C7b the extension has standing access only to the Claude API; job sites on
   assert.deepEqual(m.optional_host_permissions, ['https://*/*']);
   assert.deepEqual(ATS, ['https://boards.greenhouse.io/*', 'https://job-boards.greenhouse.io/*', 'https://jobs.lever.co/*', 'https://jobs.ashbyhq.com/*'], 'the hosts whose formUrl the extension trusts (C6b)');
   assert.deepEqual(m.content_scripts.flatMap(c => c.matches), ['http://localhost:8080/*', 'https://proxafor.me/*']);
-  assert.deepEqual([...PAGE_OPS].sort(), ['claude', 'handoff', 'ping', 'unstage']);
+  assert.deepEqual([...PAGE_OPS].sort(), ['claude', 'forget', 'handoff', 'inbox', 'ping', 'sync', 'unstage'], 'C8e');
   const bridgeOps = readFileSync(new URL('../proxa-extension/bridge.js', import.meta.url), 'utf8').match(/OPS = new Set\(\[([^\]]*)\]/)[1];
   assert.deepEqual(bridgeOps.match(/'(\w+)'/g).map(s => s.slice(1, -1)).sort(), [...PAGE_OPS].sort());
 });
@@ -75,4 +89,33 @@ test('C7c the stored profile and facts keep known fields only, capped', () => {
   assert.ok(!('more' in g.master.experience[0].bullets[0]));
   assert.equal(g.job.description.length, 20000);
   assert.deepEqual(plain(cleanFacts(undefined).master.experience), []);
+});
+
+// C8c, C8d: the synced master and criteria, and the one pending job, are rebuilt from known fields with caps.
+test('C8c the synced master, criteria and banned words keep known fields only', () => {
+  const s1 = cleanSync({ master: MASTER, criteria: { roles: 'software engineer', exclude: 'senior', skipCompanies: 'Epic', hours: 72, maxYears: 3, usOnly: true, skipDefense: false, minSkills: 2, boards: 'x', evil: 1 }, bannedWords: 'leveraged', extra: 1 }, 'https://proxafor.me');
+  assert.deepEqual(plain(s1.master), plain(MASTER));
+  assert.deepEqual(plain(s1.criteria), { roles: 'software engineer', exclude: 'senior', skipCompanies: 'Epic', hours: 72, maxYears: 3, usOnly: true, skipDefense: false, minSkills: 2 });
+  assert.equal(s1.bannedWords, 'leveraged');
+  assert.equal(s1.app, 'https://proxafor.me');
+  assert.ok(!('extra' in s1));
+  const s2 = cleanSync({ master: MASTER, criteria: { roles: 'r'.repeat(5000), hours: 'lots', usOnly: 'yes' } }, 'https://proxafor.me');
+  assert.equal(s2.criteria.roles.length, 2000);
+  assert.ok(!('hours' in s2.criteria) && !('usOnly' in s2.criteria));
+  assert.equal(cleanSync({}, 'https://proxafor.me'), null, 'no master, nothing to keep');
+});
+
+test('C8d the pending job keeps known fields, an https address and a real description only', () => {
+  const now = Date.now();
+  const j = { title: 'Software Engineer', company: 'Acme', location: 'Boston', description: 'd'.repeat(400), url: 'https://careers.acme.example/jobs/42', posted: now - 1000, from: 'jsonld', evil: 1 };
+  const c = cleanInbox(j, now);
+  assert.deepEqual(plain(c), { title: 'Software Engineer', company: 'Acme', location: 'Boston', description: 'd'.repeat(400), url: 'https://careers.acme.example/jobs/42', posted: now - 1000, from: 'jsonld', until: now + INBOX_MS });
+  assert.equal(INBOX_MS, 3600e3);
+  assert.equal(cleanInbox({ ...j, url: 'http://x.example/' }, now), null);
+  assert.equal(cleanInbox({ ...j, url: 'javascript:alert(1)' }, now), null);
+  assert.equal(cleanInbox({ ...j, description: 'short' }, now), null);
+  assert.equal(cleanInbox({ ...j, title: '' }, now), null);
+  assert.equal(cleanInbox({ ...j, description: 'd'.repeat(50000) }, now).description.length, 30000);
+  assert.equal(cleanInbox({ ...j, from: 'other', posted: 'soon' }, now).from, 'page');
+  assert.ok(!('posted' in cleanInbox({ ...j, posted: 'soon' }, now)));
 });

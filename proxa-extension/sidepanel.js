@@ -1,6 +1,8 @@
-// Proxa side panel: the Claude connection, and autofill (C6c, C7). fill.js is loaded before this module, for its
-// pure checks (proxaSameForm, proxaSameCompany, proxaQuestionKey); it is injected into the tab only on a click.
+// Proxa side panel: the job on this tab (C8), autofill (C6c, C7) and the Claude connection. fill.js and job.js are
+// loaded before this module, for their pure parts (proxaSameForm, proxaSameCompany, proxaQuestionKey, proxaReadJob);
+// they are injected into the tab only on a click.
 import { checkAnswer } from './core/trace.js';
+import { fit } from './core/match.js';
 
 const $ = id => document.getElementById(id);
 const send = (op, payload) => chrome.runtime.sendMessage({ op, payload }).then(r => { if (!r?.ok) throw new Error(r?.error || 'Error'); return r.data; });
@@ -193,6 +195,80 @@ async function keepAnswer(jobId, k, text) {
   if (span) span.textContent = plural(Object.keys(r.answers).length, 'kept answer');
 }
 
+// ---- This job (C8): read the posting on this tab, score it against the synced master, send it to Proxa. ----
+// Nothing read is stored until Tailor in Proxa (C8a); the score needs no model call (C8b).
+let current = null;   // the job last read, in memory only
+const WHY = { role: 'its title is not one of your roles', 'excluded word': 'its title has a word you exclude', 'skipped company': 'you skip this company', 'defense employer': 'you skip defense employers', 'outside US': 'it is outside the US' };
+const chips = (xs, cls) => `<ul class="chips">${xs.map(x => `<li class="${cls}">${esc(x)}</li>`).join('')}</ul>`;
+const syncedSig = s => (s ? JSON.stringify([s.master, s.criteria, s.bannedWords]) : '');
+const jobSay = html => { const el = $('job-st'); if (el) el.innerHTML = html; };
+
+async function renderJob() {
+  const { synced } = await chrome.storage.local.get('synced');
+  const box = $('jb');
+  if (!synced?.master) {
+    box.innerHTML = '<p>Open the Proxa app and confirm your master resume. The extension can then score any job posting against it, on this computer.</p>';
+    return;
+  }
+  if (!current) {
+    box.innerHTML = '<p>Open a job posting in this window, then read it here. Proxa compares it with your master resume: the skills you have, and the ones it asks for that you do not. No model call.</p>'
+      + '<div class="row"><button id="job-read">Read this job</button></div><div id="job-st" role="status"></div>';
+    $('job-read').onclick = () => readTab($('job-read'));
+    return;
+  }
+  const j = current, f = fit(j, synced.master, synced.criteria || {});
+  const where = [j.company, j.location, new URL(j.url).host].filter(Boolean);
+  const listed = f.matched.length + f.missing.length;
+  box.innerHTML = `<p class="jt">${esc(j.title)}</p><p class="mut">${esc([...new Set(where)].join(' · '))}</p>`
+    + (j.from === 'page' ? '<p class="mut guess">This site has no structured job data, so Proxa read the page text. Check the title and company.</p>' : '')
+    + (f.score === null
+      ? '<div class="fit"><p class="mut">This posting names none of the skills Proxa knows, so there is no overlap score.</p></div>'
+      : `<div class="fit"><p class="fit-num"><b>${f.score}%</b><span>skill overlap</span></p>
+        <div class="meter" aria-hidden="true"><span style="width:${f.score}%"></span></div>
+        <p class="mut">${f.matched.length} of the ${listed} skills this posting names ${f.matched.length === 1 ? 'is' : 'are'} in your master. Not a chance of getting the job.</p></div>`)
+    + (f.reason ? `<p class="screen"><span class="warn">Your criteria would skip it: ${esc(WHY[f.reason] || f.reason)}.</span> Proxa saves it as skipped; you can still tailor it there.</p>` : '')
+    + (f.flags.length ? `<p class="sub">Notes</p>${chips(f.flags, 'flag')}` : '')
+    + (f.matched.length ? `<p class="sub">In your master (${f.matched.length})</p>${chips(f.matched, 'have')}` : '')
+    + (f.missing.length ? `<p class="sub">Asked for, not in your master (${f.missing.length})</p>${chips(f.missing, 'gap')}<p class="mut">Gaps are for you to judge. Proxa never adds them to a resume.</p>` : '')
+    + '<div class="row"><button id="job-tailor">Tailor in Proxa</button><button class="sec" id="job-read">Read again</button></div><div id="job-st" role="status"></div>';
+  $('job-read').onclick = () => readTab($('job-read'));
+  $('job-tailor').onclick = () => tailorInProxa($('job-tailor'));
+}
+
+async function readTab(button) {
+  button.disabled = true;
+  try {
+    if (!(await chrome.permissions.request({ origins: SITES }))) throw new Error('Proxa needs Chrome\'s permission for https sites to read a posting. It reads a page only when you click Read this job.');
+    const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+    if (!tab?.url?.startsWith('https://')) throw new Error('Open a job posting on an https site in this window, then click Read this job.');
+    await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['job.js'] });
+    const snap = (await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: () => globalThis.proxaSnapshot() }))[0]?.result;
+    const job = snap && globalThis.proxaReadJob({ ...snap, url: tab.url });   // the address from Chrome, not from the page
+    if (!job) throw new Error('This page does not look like a job posting: it has no title or less than a paragraph of description. Open the posting itself, then try again.');
+    current = job;
+    await renderJob();
+  } catch (e) {
+    button.disabled = false;
+    jobSay(`<span class="bad">${esc(e.message)}</span>`);
+  }
+}
+
+async function tailorInProxa(button) {
+  button.disabled = true;
+  try {
+    const { app } = await send('stageJob', { job: current });
+    await chrome.tabs.create({ url: `${app}/app/#/inbox` });
+    jobSay('<span class="ok">Sent to Proxa.</span> It tailors the resume there and opens the job for your approval.');
+  } catch (e) { jobSay(`<span class="bad">${esc(e.message)}</span>`); }
+  finally { button.disabled = false; }
+}
+
 // Re-render only when the approvals themselves change, not when an answer is kept (that would close the drafts).
-chrome.storage.onChanged.addListener((c, area) => { if (area === 'local' && c.fills && signature(live(c.fills.newValue)) !== shown) renderFills(); });
+chrome.storage.onChanged.addListener((c, area) => {
+  if (area !== 'local') return;
+  if (c.fills && signature(live(c.fills.newValue)) !== shown) renderFills();
+  // The app syncs on every start: re-render (and lose the last status line) only when what scores the job changed.
+  if (c.synced && syncedSig(c.synced.newValue) !== syncedSig(c.synced.oldValue)) renderJob();
+});
 renderFills();
+renderJob();

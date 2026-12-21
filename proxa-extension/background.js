@@ -1,11 +1,12 @@
-// Proxa service worker: Claude calls (your Claude Code through the Proxa Connector, or an API key), and holding the
-// approved handoffs the side panel fills forms from (C6c, C7). It reads no pages and never submits, applies or sends.
+// Proxa service worker: Claude calls (your Claude Code through the Proxa Connector, or an API key), holding the
+// approved handoffs the side panel fills forms from (C6c, C7), and the synced master and pending job of the job page
+// panel (C8). It reads no pages and never submits, applies or sends.
 const get = async k => (await chrome.storage.local.get(k))[k];
 
 // Only the Proxa web app may call the page ops, and only these (security review S1, 2026-12-20).
 // localhost:8080 stays on purpose: the README's local run and the stranger run use it (unpacked extension, not a store build).
 export const APP_ORIGINS = [['http://localhost:8080', '/'], ['https://proxafor.me', '/']];
-export const PAGE_OPS = new Set(['ping', 'claude', 'handoff', 'unstage']);
+export const PAGE_OPS = new Set(['ping', 'claude', 'handoff', 'unstage', 'sync', 'forget', 'inbox']);
 // Job sites the side panel may fill, as optional host permissions the user grants in Chrome's prompt (manifest.json).
 export const ATS = ['https://boards.greenhouse.io/*', 'https://job-boards.greenhouse.io/*', 'https://jobs.lever.co/*', 'https://jobs.ashbyhq.com/*'];
 export const MAX_PDF = 2 * 1024 * 1024;
@@ -135,21 +136,77 @@ async function unstage({ jobId, all }) {
   return true;
 }
 
+// ---- Job page panel (C8c, C8d) ----
+// The app sends the master, its criteria and banned words so the side panel can score the job on any tab without a
+// model call. Rebuilt from known fields with caps; the app's origin is taken from the sender, never from the page.
+const TEXT_KEYS = ['roles', 'exclude', 'skipCompanies'], NUM_KEYS = ['hours', 'maxYears', 'minSkills'], BOOL_KEYS = ['usOnly', 'skipDefense'];
+export function cleanSync(p, app) {
+  if (!p?.master || typeof p.master !== 'object') return null;
+  const c = p.criteria || {};
+  const criteria = {
+    ...Object.fromEntries(TEXT_KEYS.filter(k => typeof c[k] === 'string').map(k => [k, c[k].slice(0, 2000)])),
+    ...Object.fromEntries(NUM_KEYS.filter(k => typeof c[k] === 'number' && Number.isFinite(c[k])).map(k => [k, c[k]])),
+    ...Object.fromEntries(BOOL_KEYS.filter(k => typeof c[k] === 'boolean').map(k => [k, c[k]])),
+  };
+  return { master: cleanFacts({ master: p.master }).master, criteria, bannedWords: cap(p.bannedWords, 2000), app: cap(app, 200), at: Date.now() };
+}
+// One pending job at a time, gone after an hour: the side panel stages it, the app takes it at #/inbox.
+export const INBOX_MS = 3600e3;
+export function cleanInbox(j, now = Date.now()) {
+  let url;
+  try { url = new URL(j?.url); } catch { return null; }
+  if (url.protocol !== 'https:') return null;
+  const out = { title: cap(j.title, 200).trim(), company: cap(j.company, 200), location: cap(j.location, 200), description: cap(j.description, 30000), url: cap(url.href, 2000) };
+  if (!out.title || out.description.length < 200) return null;
+  if (Number.isFinite(j.posted)) out.posted = j.posted;
+  out.from = j.from === 'jsonld' ? 'jsonld' : 'page';
+  out.until = now + INBOX_MS;
+  return out;
+}
+const appOrigin = sender => new URL(sender.url).origin;
+async function sync(p, sender) {
+  const s = cleanSync(p, appOrigin(sender));
+  if (!s) throw new Error('Sync refused: no master');
+  await chrome.storage.local.set({ synced: s });
+  return true;
+}
+async function forget() { await chrome.storage.local.remove(['synced', 'inbox']); return true; }
+async function inbox() {
+  const j = await get('inbox');
+  await chrome.storage.local.remove('inbox');
+  return j?.until > Date.now() ? j : null;
+}
+async function stageJob({ job }) {
+  const s = await get('synced');
+  if (!s?.app) throw new Error('Open Proxa once so the extension knows your master resume.');
+  const j = cleanInbox(job);
+  if (!j) throw new Error('This page does not look like a job posting.');
+  await chrome.storage.local.set({ inbox: j });
+  return { app: s.app };
+}
+
 const ops = {
   ping: async () => { const s = await cachedStatus(); return { version: chrome.runtime.getManifest().version, ready: s.ready, provider: s.provider, account: s.claudeCode.email || '', plan: s.claudeCode.plan || '' }; },
   claude,
   handoff,
   unstage,
+  sync,
+  forget,
+  inbox,
   // Side panel only:
+  stageJob,
   status: () => cachedStatus(true),
   setProvider: async ({ provider, model }) => { if (!['claude-code', 'api-key'].includes(provider)) throw new Error('Unknown provider'); await chrome.storage.local.set({ provider, ...(model ? { ccModel: model } : {}) }); return cachedStatus(true); },
   claudeLogin: () => native('login'),
   setKey: async ({ key }) => { await chrome.storage.local.set({ apiKey: key }); statusCache = null; return true; },
 };
+// The extension's own pages (the side panel, also when opened as a tab) may use every op; Chrome sets sender.url and a
+// web page cannot make it an extension address. Anything else: only the Proxa app's content script, only page ops.
+export const allowed = (sender, op, self = { id: chrome.runtime.id, base: chrome.runtime.getURL('') }) =>
+  sender?.id === self.id && String(sender.url || '').startsWith(self.base) ? true : !!sender?.tab && fromApp(sender) && PAGE_OPS.has(op);
 chrome.runtime.onMessage.addListener((m, sender, send) => {
   if (!ops[m?.op]) return false;
-  // From a tab: only the Proxa app's content script, only page ops. Without a tab: the extension's own side panel.
-  if (sender.tab ? !(fromApp(sender) && PAGE_OPS.has(m.op)) : sender.id !== chrome.runtime.id) { send({ ok: false, error: 'Not allowed' }); return false; }
+  if (!allowed(sender, m.op)) { send({ ok: false, error: 'Not allowed' }); return false; }
   ops[m.op](m.payload || {}, sender).then(data => send({ ok: true, data })).catch(e => send({ ok: false, error: String(e.message || e) }));
   return true;
 });

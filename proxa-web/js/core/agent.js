@@ -53,6 +53,24 @@ export function parseTailored(text) {
   try { return JSON.parse(s.slice(a, b + 1)); } catch { return null; }
 }
 
+// C8d: one job, one model call, the C1 check, and at most one repair. Shared by the loop and the job page panel's inbox.
+// An error on the first call is thrown; an error on the repair keeps the first draft and is returned as repairError (R23).
+export async function tailorOne({ job, master, ask, bannedWords = '', canRepair = () => true, onRepair = () => {} }) {
+  let raw = await ask(tailorPrompt(master, job, bannedWords));
+  let tailored = parseTailored(raw), res = checkTailored(tailored, master, { bannedWords });
+  let firstProblems = null, repairError = null;
+  if (!res.ok && canRepair()) {
+    firstProblems = res.problems;
+    onRepair(res.problems);
+    try {
+      const raw2 = await ask(repairPrompt(master, job, bannedWords, raw, res.problems));
+      const t2 = parseTailored(raw2);
+      raw = raw2; tailored = t2; res = checkTailored(t2, master, { bannedWords });
+    } catch (e) { repairError = e; }
+  }
+  return { status: res.ok ? 'ready' : 'check-failed', tailored, raw, problems: res.problems, firstProblems, repairError };
+}
+
 const keyOf = j => j.id || j.url || [j.company, j.title, j.location].map(x => String(x || '').toLowerCase().trim()).join('|');
 
 export async function runLoop({ criteria = {}, master, invoke, bannedWords = '', budget = {}, seen = new Set(), now = Date.now, onStep = () => {} }) {
@@ -99,24 +117,16 @@ export async function runLoop({ criteria = {}, master, invoke, bannedWords = '',
 
     if (calls >= b.maxCalls) return end('max-calls');
     onStep({ type: 'tailor', job, matched: m.matched });
-    let raw, t, res;
-    try { raw = await ask(tailorPrompt(master, job, bannedWords)); errors = 0; }
-    catch (e) { onStep({ type: 'error', job, error: e.message }); const s = failed(e); if (s) return end(s); continue; }
-    t = parseTailored(raw); res = checkTailored(t, master, { bannedWords });
-
+    let r;
+    try {
+      r = await tailorOne({ job, master, ask, bannedWords, canRepair: () => calls < b.maxCalls, onRepair: problems => onStep({ type: 'repair', job, problems }) });
+      errors = 0;
+    } catch (e) { onStep({ type: 'error', job, error: e.message }); const s = failed(e); if (s) return end(s); continue; }
     let stopAfter = '';
-    if (!res.ok && calls < b.maxCalls) {
-      onStep({ type: 'repair', job, problems: res.problems });
-      try {
-        const raw2 = await ask(repairPrompt(master, job, bannedWords, raw, res.problems));
-        const t2 = parseTailored(raw2), res2 = checkTailored(t2, master, { bannedWords });
-        raw = raw2; t = t2; res = res2; errors = 0;
-      } catch (e) { onStep({ type: 'error', job, error: e.message }); stopAfter = failed(e); }   // keep the first result (R23)
-    }
+    if (r.repairError) { onStep({ type: 'error', job, error: r.repairError.message }); stopAfter = failed(r.repairError); }   // the first result is kept (R23)
     attempted++;
-    const status = res.ok ? 'ready' : 'check-failed';
-    onStep({ type: status, job, problems: res.problems });
-    const s = await record({ job, status, tailored: t, raw, problems: res.problems, matched: m.matched }, key);
+    onStep({ type: r.status, job, problems: r.problems });
+    const s = await record({ job, status: r.status, tailored: r.tailored, raw: r.raw, problems: r.problems, matched: m.matched }, key);
     if (stopAfter || s) return end(stopAfter || s);
   }
   return end('no-candidates');
