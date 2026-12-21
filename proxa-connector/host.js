@@ -3,12 +3,13 @@
 // Claude Code or Codex CLI (ChatGPT) (C13a; Gemini CLI is refused for now, see SOON). Proxa never sees or stores a
 // credential; each tool signs in through its own flow, which Proxa starts and shows (C16a).
 const { spawn, execFileSync } = require('child_process');
+const crypto = require('crypto');
 const { EventEmitter } = require('events');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const VERSION = '0.7.1';
+const VERSION = '0.8.0';
 // Each call gets its own private folder (mkdtemp, owner-only) as its working folder, removed afterwards.
 const LOG = path.join(os.homedir(), '.proxa-connector.log');
 const log = m => { try { fs.appendFileSync(LOG, `${new Date().toISOString()} ${m}\n`); } catch {} };
@@ -276,6 +277,7 @@ function modeOf(args, sea) {
   if (args.some(a => String(a).startsWith('chrome-extension://')) || !sea) return 'host';
   if (args.length === 0 || (args.length === 1 && args[0] === '--install')) return 'install';
   if (args.length === 1 && args[0] === '--uninstall') return 'uninstall';
+  if (args.length === 1 && args[0] === '--update') return 'update';
   return 'help'; // never install on an argument it does not know
 }
 function setupPlan({ localAppData, ids = EXTENSION_IDS }) {
@@ -317,6 +319,7 @@ async function install() {
   }
   say(ready ? '\nDone. Close every Chrome window and open Chrome again, then open Proxa: Profile, Models.'
     : '\nDone. Close every Chrome window and open Chrome again, then open Proxa: Profile, Models, and sign in there.');
+  say('It keeps itself up to date: each new version installs on its own, signed by Proxa.');
   say(`To remove it later: "${p.exe}" --uninstall`);
 }
 async function uninstall() {
@@ -330,7 +333,108 @@ async function uninstall() {
   say('Proxa Connector removed. Restart Chrome to finish.');
 }
 
-module.exports = { MODELS, CODEX_OFF, argsFor, promptFor, pickBin, quoteWin, ops, EXTENSION_IDS, modeOf, setupPlan,
+// C17: the installed program keeps itself up to date from this repository's signed GitHub releases.
+const RELEASES = 'https://github.com/Vrajesh-works/agent-proxa/releases';
+// The public half of the Proxa release key (ECDSA P-384 with SHA-384, SPKI DER, base64). The private half is the repository secret
+// CONNECTOR_SIGNING_KEY, used only by .github/workflows/connector.yml through scripts/sign-connector.mjs.
+const UPDATE_KEY = 'MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEVYSmH6eTIE3gryMbhglZDOrlezLZZA9jEnceqw0iiaM5lZ4I0xZH8LpgyoeaS6E3wuMCQ8dnXcmqz7y2g2BQmWm2Ag/ckE/97L8rKPLw9av/8XQkQGz+eS9RB0dh0PT6';
+const CHECK_EVERY_MS = 6 * 3600e3, LOCK_STALE_MS = 10 * 60e3, MAX_RELEASE = 64 * 1024, MAX_PROGRAM = 300 * 2 ** 20;
+const EXE_NAME = 'proxa-connector.exe';
+function installedDir(execPath) {
+  const p = path.win32, file = String(execPath || ''), dir = p.dirname(file);
+  const ok = p.basename(file).toLowerCase() === EXE_NAME && p.basename(dir).toLowerCase() === 'connector' && p.basename(p.dirname(dir)).toLowerCase() === 'proxa';
+  return ok ? dir : '';
+}
+const verParts = v => (/^\d+(\.\d+)*$/.test(String(v)) ? String(v).split('.').map(Number) : null);
+function newer(a, b) {
+  const x = verParts(a), y = verParts(b);
+  if (!x || !y) return false;
+  for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+  return false;
+}
+const releaseMessage = (version, sha256) => `proxa-connector\n${version}\n${sha256}`;
+// A release counts only when the Proxa key signed its version and its program's SHA-256, and it is newer than this one.
+function checkRelease(rel, { current = VERSION, key = UPDATE_KEY } = {}) {
+  if (!rel || typeof rel !== 'object' || !verParts(rel.version) || !/^[0-9a-f]{64}$/.test(String(rel.sha256))) throw new Error('Not a Proxa release file');
+  let ok = false;
+  try {
+    const pub = crypto.createPublicKey({ key: Buffer.from(key, 'base64'), format: 'der', type: 'spki' });
+    ok = pub.asymmetricKeyType === 'ec' && pub.asymmetricKeyDetails?.namedCurve === 'secp384r1'
+      && crypto.verify('sha384', Buffer.from(releaseMessage(rel.version, rel.sha256)), pub, Buffer.from(String(rel.sig || ''), 'base64'));
+  } catch { ok = false; }
+  if (!ok) throw new Error('The release signature is not valid');
+  return newer(rel.version, current) ? { version: rel.version, sha256: rel.sha256 } : null;
+}
+const updateFile = dir => path.join(dir, 'update.json');
+function updateDue(dir, now = Date.now()) {
+  let at = NaN;
+  try { at = Date.parse(JSON.parse(fs.readFileSync(updateFile(dir), 'utf8')).checked); } catch { /* never checked */ }
+  return !Number.isFinite(at) || at > now || now - at >= CHECK_EVERY_MS;
+}
+function markChecked(dir, now, result) {
+  try { fs.writeFileSync(updateFile(dir), JSON.stringify({ checked: new Date(now).toISOString(), result })); } catch (e) { log(`update record failed: ${e.message}`); }
+}
+// The host starts a hidden copy of itself to check, so a check never delays or fails a request.
+function maybeStartUpdate({ execPath = process.execPath, now = Date.now(), spawnImpl = spawn, dirOf = installedDir } = {}) {
+  try {
+    const dir = dirOf(execPath);
+    if (!dir || !updateDue(dir, now)) return false;
+    markChecked(dir, now, 'started');
+    spawnImpl(execPath, ['--update'], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+    return true;
+  } catch (e) { log(`update start failed: ${e.message}`); return false; }
+}
+function cleanupOld(dir) {
+  try { for (const f of fs.readdirSync(dir)) if (f.toLowerCase().startsWith(`${EXE_NAME}.old`)) { try { fs.rmSync(path.join(dir, f), { force: true }); } catch { /* still running */ } } } catch { /* no folder */ }
+}
+async function fetchBytes(fetchImpl, url, max, ms) {
+  const res = await fetchImpl(url, { signal: AbortSignal.timeout(ms), redirect: 'follow', headers: { 'user-agent': `proxa-connector/${VERSION}` } });
+  if (!res.ok) throw new Error(`${url} answered ${res.status}`);
+  if (Number(res.headers.get('content-length') || 0) > max) throw new Error(`${url} is too large`);
+  const buf = Buffer.from(await res.arrayBuffer());
+  if (buf.length > max) throw new Error(`${url} is too large`);
+  return buf;
+}
+// PROXA_UPDATE_BASE exists for the end-to-end test's local release; the signature check is the same either way.
+async function runUpdate({ dir, current = VERSION, key = UPDATE_KEY, base = process.env.PROXA_UPDATE_BASE || RELEASES,
+  fetch: fetchImpl = globalThis.fetch, now = Date.now(), rename = fs.renameSync } = {}) {
+  const lock = path.join(dir, 'update.lock');
+  try { fs.writeFileSync(lock, String(process.pid), { flag: 'wx' }); } catch {
+    try {
+      if (Date.now() - fs.statSync(lock).mtimeMs < LOCK_STALE_MS) return { result: 'busy' };
+      fs.rmSync(lock, { force: true });
+      fs.writeFileSync(lock, String(process.pid), { flag: 'wx' });
+    } catch { return { result: 'busy' }; }
+  }
+  const exe = path.join(dir, EXE_NAME), fresh = `${exe}.new`, aside = `${exe}.old`;
+  let out;
+  try {
+    let rel;
+    try { rel = JSON.parse((await fetchBytes(fetchImpl, `${base}/latest/download/latest.json`, MAX_RELEASE, 20e3)).toString('utf8')); } catch (e) { return (out = { result: 'failed', reason: e.message }); }
+    let want;
+    try { want = checkRelease(rel, { current, key }); } catch (e) { return (out = { result: 'refused', reason: e.message }); }
+    if (!want) return (out = { result: 'current', version: current });
+    const bytes = await fetchBytes(fetchImpl, `${base}/download/connector-v${want.version}/ProxaConnector.exe`, MAX_PROGRAM, 5 * 60e3);
+    if (crypto.createHash('sha256').update(bytes).digest('hex') !== want.sha256) return (out = { result: 'refused', reason: 'The downloaded program does not have the signed SHA-256' });
+    fs.writeFileSync(fresh, bytes);
+    // A program moved aside by an earlier update may still be running: it cannot be deleted, but it can be renamed.
+    if (fs.existsSync(aside)) { try { fs.rmSync(aside, { force: true }); } catch { rename(aside, `${aside}-${now}`); } }
+    rename(exe, aside);
+    try { rename(fresh, exe); } catch (e) { rename(aside, exe); throw e; }
+    return (out = { result: 'updated', version: want.version });
+  } catch (e) {
+    return (out = { result: 'failed', reason: e.message });
+  } finally {
+    try { fs.rmSync(fresh, { force: true }); } catch { /* nothing to remove */ }
+    markChecked(dir, now, out.result === 'updated' ? `updated ${out.version}` : out.result);
+    log(`update ${current}: ${out.result}${out.version && out.result === 'updated' ? ` to ${out.version}` : ''}${out.reason ? ` (${out.reason})` : ''}`);
+    try { fs.rmSync(lock, { force: true }); } catch { /* gone */ }
+  }
+}
+
+module.exports = { VERSION, RELEASES, UPDATE_KEY, installedDir, newer, releaseMessage, checkRelease, updateDue, markChecked,
+  maybeStartUpdate, cleanupOld, runUpdate, _fs: fs,
+  MODELS, CODEX_OFF, argsFor, promptFor, pickBin, quoteWin, ops, EXTENSION_IDS, modeOf, setupPlan,
   signinArgs, safeLink, cleanCode, readPrompt, lastWords, signinEvents };
 
 // Native messaging framing: 4-byte little-endian length + UTF-8 JSON.
@@ -366,9 +470,15 @@ function serve() {
 const isSea = () => { try { return require('node:sea').isSea(); } catch { return false; } };
 if (require.main === module || isSea()) {
   const mode = modeOf(process.argv.slice(2), isSea());
-  if (mode === 'host') serve();
-  else if (mode === 'help') {
-    say(`Proxa Connector ${VERSION}\nOpen it with no arguments (double-click) to install it for this Windows user; run it with --uninstall to remove it.`);
+  if (mode === 'host') {
+    const dir = installedDir(process.execPath);
+    if (dir) { cleanupOld(dir); maybeStartUpdate(); }
+    serve();
+  } else if (mode === 'update') {
+    const dir = installedDir(process.execPath);
+    (dir ? runUpdate({ dir }) : Promise.resolve()).catch(e => log(`update error: ${e.message}`)).finally(() => process.exit(0));
+  } else if (mode === 'help') {
+    say(`Proxa Connector ${VERSION}\nOpen it with no arguments (double-click) to install it for this Windows user; run it with --uninstall to remove it.\nOnce installed it keeps itself up to date.`);
   } else (mode === 'install' ? install() : uninstall())
     .catch(e => say(`\nSomething went wrong: ${e.message}\nClose Chrome and open this file again.`))
     .then(pause).then(() => process.exit(0));

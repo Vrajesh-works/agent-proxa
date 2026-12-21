@@ -54,9 +54,9 @@ export function cleanSigninCode(code) {
 }
 
 // C15c: the oldest Proxa Connector this Proxa works with. Raise it whenever the app or the extension needs a new
-// connector op (0.7.1: the sign-in of C16 and its security fix). An older one is reported as out of date, with the
-// download button, instead of failing later.
-export const CONNECTOR_MIN = '0.7.1';
+// connector op (0.7.1: the sign-in of C16 and its security fix; 0.8.0: the first that updates itself, C17d). An older
+// one is reported as out of date, with the download button, instead of failing later.
+export const CONNECTOR_MIN = '0.8.0';
 export function olderThan(version, min) {
   const parts = v => (/^\d+(\.\d+)*$/.test(String(v)) ? String(v).split('.').map(Number) : null);
   const a = parts(version), b = parts(min);

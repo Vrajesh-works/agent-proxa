@@ -242,3 +242,29 @@ connector counted as installed, so Models offered a sign-in that would fail and 
 Defects found while taking these, and fixed before the commit that added them: the side panel printed the download address
 as plain text instead of a link; Models showed the long first-time setup card and a red banner with the raw address
 instead of one short update card.
+
+## C17: The connector updates itself
+
+Run by Claude on 2026-12-21 with `self-update-e2e.mjs` (log: `../58-e2e-c17-self-update.txt`): two real programs
+built from this repo's `host.js` by `scripts/build-connector.mjs` (0.8.0 and a copy that says 0.8.1, both with a test
+release key made by the script; the real private key is only in the repository secret), 0.8.0 installed by opening
+it as a user does into a temporary LocalAppData, and the real extension in Chromium. A local web server plays the
+GitHub releases page at the real paths. The four browser registry keys are backed up and restored. The installer run
+was repeated on the real 0.8.0 build (`../59-e2e-connector-0.8.0.txt`), whose first check against the real GitHub
+found no `latest.json` yet and changed nothing; the old-connector run was repeated with `CONNECTOR_MIN` 0.8.0
+(`../60-e2e-update-connector-0.8.0.txt`). Tests: red `../57-red-self-update.txt`, green `../61-green-self-update.txt`.
+
+What it checks: the first start answers as 0.8.0 without waiting for the check; a hidden copy reads `latest.json`,
+then that version's own program, checks the signature and the SHA-256 and swaps itself, with no click and no update
+file left behind; the next start is 0.8.1; no second check within 6 hours; the program moved aside is removed once
+nothing runs it; Profile, Models has nothing for the user to do; a later release signed with another key is refused
+before its program is downloaded; each outcome is one line in the connector log; the updated program still uninstalls.
+
+| File | What it shows |
+|---|---|
+| e2e-90-models-after-self-update.png | C17d: Models after the connector updated itself: no setup or update card, Claude Ready |
+
+Found while building it, and fixed before the commit that added it: the unit tests wrote their update outcomes into
+the real `~/.proxa-connector.log` (the test now gets its own home folder); the first key was Ed25519, replaced before
+anything depended on it by ECDSA P-384, the curve current US guidance names until post-quantum signatures are
+available in Node.

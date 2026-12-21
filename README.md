@@ -50,15 +50,17 @@ Credentials, OAuth client ID, Web application, authorized JavaScript origins `ht
 ## Connect a model
 
 1. `chrome://extensions`, turn on Developer mode, **Load unpacked**, choose the `proxa-extension` folder.
-2. Install the connector, then restart Chrome (again after you update Proxa: an old connector is reported as out of
-   date):
+2. Install the connector once, then restart Chrome:
    - Windows: download `ProxaConnector.exe` from the latest release (Profile, Models links it) and open it once. It
      copies itself to `%LOCALAPPDATA%\Proxa\Connector` and registers with Chrome, Edge, Brave and Chromium for
      this Windows user; `ProxaConnector.exe --uninstall` removes it. It is not code-signed yet, so SmartScreen asks:
-     More info, Run anyway. Built from `proxa-connector/host.js` by `node scripts/build-connector.mjs` (a Node single
+     More info, Run anyway. From then on it keeps itself up to date (C17): every 6 hours at most it checks the
+     latest release and installs a newer version only if it is signed with the Proxa release key (ECDSA P-384; the
+     private half is the repository secret `CONNECTOR_SIGNING_KEY`). Built from `proxa-connector/host.js` by `node scripts/build-connector.mjs` (a Node single
      executable application); a `connector-v*` tag builds and releases it (`.github/workflows/connector.yml`).
    - From the repository instead: `powershell -ExecutionPolicy Bypass -File proxa-connector\install.ps1` (Windows)
-     or `sh proxa-connector/install.sh` (macOS or Linux).
+     or `sh proxa-connector/install.sh` (macOS or Linux). These copies do not update themselves; run the script
+     again after you pull, as Proxa reports an old connector as out of date.
 3. Sign in from the app (C16): on **Profile, Models**, a tool that is installed and not signed in has **Sign in with
    Claude** or **Sign in with ChatGPT**. The connector starts the tool's own sign-in and the extension opens its own
    Proxa sign-in tab with the link (and, for ChatGPT, the one-time code to type there); the web page never sees
@@ -146,7 +148,7 @@ nothing. **Download CSV** exports the list.
 ## Status, 2026-12-20
 
 What ran:
-- the tests, 174 of 174;
+- the tests, 189 of 189;
 - the fixture eval: 26 cases, 21 caught, 5 known gaps missed;
 - a Playwright E2E run of the whole pipeline in local test mode (`evidence/28-e2e-c12.txt`);
 - autofill on a fixture form, and the real extension's handoff in Chromium (`evidence/11-autofill-e2e.txt`);
@@ -167,6 +169,11 @@ What ran:
   a signed-in tool refused, a wrong code, closing the tab, Cancel and a good code, each card turning Ready without a
   reload (`evidence/51-e2e-c16-signin-review.txt`); and the connector against the real Claude Code and Codex CLI in throwaway
   config folders, link and code found, cancel leaves nothing running (`evidence/47-signin-real-tools.txt`);
+- the connector updates itself (C17): two real builds (0.8.0 and 0.8.1, with a test key), 0.8.0 installed as a user
+  does, Chromium starts it through the extension, it finds 0.8.1 on a local stand-in for the releases page, checks the
+  signature and the SHA-256 and swaps itself with no click; the next start is 0.8.1, it does not check again within 6
+  hours, and a later release signed with another key is refused without downloading it
+  (`evidence/58-e2e-c17-self-update.txt`);
 - one dev-split live call through the connector.
 
 Not run yet, each recorded in its own file once it runs:

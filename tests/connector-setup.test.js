@@ -94,8 +94,8 @@ test('C15c a connector older than the one this Proxa needs is out of date, with 
   const { CONNECTOR_MIN, olderThan } = await import('../proxa-web/js/core/models.js');
   const { createRequire } = await import('node:module');
   const hostVersion = createRequire(import.meta.url)('../proxa-connector/host.js');
-  assert.equal(CONNECTOR_MIN, '0.7.1', 'sign-in (C16) and its security fix need connector 0.7.1');
-  for (const [v, old] of [['0.4.0', true], ['0.6.1', true], ['0.7.0', true], ['0.7.1', false], ['0.7.10', false], ['0.10.0', false], ['1.0.0', false], ['', true], ['junk', true]]) {
+  assert.equal(CONNECTOR_MIN, '0.8.0', 'connector 0.8.0 is the first that updates itself (C17d), after the sign-in of C16');
+  for (const [v, old] of [['0.4.0', true], ['0.6.1', true], ['0.7.0', true], ['0.7.1', true], ['0.8.0', false], ['0.8.10', false], ['0.10.0', false], ['1.0.0', false], ['', true], ['junk', true]]) {
     assert.equal(olderThan(v, CONNECTOR_MIN), old, v);
   }
   assert.ok(hostVersion, 'host.js loads');

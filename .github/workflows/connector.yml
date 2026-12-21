@@ -17,12 +17,18 @@ jobs:
           node-version: 22
       - run: npm test
       - run: node scripts/build-connector.mjs
+      # C17c: the self-update installs only a program signed with the Proxa release key.
+      - name: Sign
+        if: startsWith(github.ref, 'refs/tags/connector-v')
+        env:
+          CONNECTOR_SIGNING_KEY: ${{ secrets.CONNECTOR_SIGNING_KEY }}
+        run: node scripts/sign-connector.mjs dist/ProxaConnector.exe dist/latest.json
       - name: Release
         if: startsWith(github.ref, 'refs/tags/connector-v')
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/ProxaConnector.exe dist/ProxaConnector.exe.sha256 \
+          gh release create "$GITHUB_REF_NAME" dist/ProxaConnector.exe dist/ProxaConnector.exe.sha256 dist/latest.json \
             --title "Proxa Connector ${GITHUB_REF_NAME#connector-v}" \
-            --notes "One-click Proxa Connector for Windows, built by this workflow from commit $GITHUB_SHA. Open it once; it installs for the current Windows user and registers with Chrome, Edge, Brave and Chromium. SHA-256: $(cut -d' ' -f1 dist/ProxaConnector.exe.sha256). Remove it with: %LOCALAPPDATA%\\Proxa\\Connector\\proxa-connector.exe --uninstall"
+            --notes "One-click Proxa Connector for Windows, built by this workflow from commit $GITHUB_SHA. Open it once; it installs for the current Windows user and registers with Chrome, Edge, Brave and Chromium. SHA-256: $(cut -d' ' -f1 dist/ProxaConnector.exe.sha256). It keeps itself up to date, installing only versions signed with the Proxa release key. Remove it with: %LOCALAPPDATA%\\Proxa\\Connector\\proxa-connector.exe --uninstall"

@@ -322,7 +322,7 @@ the connector stays a separate program, installed with one download.
 - **C15c. Where the user sees it:** Profile, Models, Set up once: on Windows **Download the connector** (the latest
   release), open it, restart Chrome; elsewhere the install.sh line. The extension's own messages point to the same
   download. The page notices the connector on its own once Chrome restarts. A connector older than the one this Proxa needs (`CONNECTOR_MIN` in `core/models.js`, raised
-  whenever the extension or app needs a new connector op) is reported as out of date everywhere, with the same
+  whenever the extension or app needs a new connector op, and to 0.8.0 for C17) is reported as out of date everywhere, with the same
   **Download the connector** button, so no feature fails on an old connector without saying how to fix it.
 - **C15d. Web Store package (`scripts/package-extension.mjs`):** zips `proxa-extension/` for upload, without the
   development `key` (the store assigns its own id) and without the `http://localhost:8080` app page, so a store
@@ -365,3 +365,31 @@ own official sign-in and shows the link and code that tool prints. The tool keep
   page shows one. The card waits ("Finish signing in in the Proxa tab"), can be cancelled, says why a sign-in failed,
   and turns into Ready without a reload. Connecting a model that is installed and not signed in starts its sign-in.
   The terminal command stays as a fallback line. The side panel's Sign in opens Profile, Models in the app.
+
+## C17. The connector updates itself (draft 2026-12-21, before the code)
+
+Vrajesh asked on 2026-12-21 that the connector be downloaded and opened by hand only once. A browser still cannot start
+a program, so the first install stays one download (C15); every later version arrives on its own.
+
+- **C17a. When it checks (`proxa-connector/host.js`, connector 0.8.0):** only the installed Windows program
+  (`...\Proxa\Connector\proxa-connector.exe`, started by Chrome as the host) checks, at most once every 6 hours,
+  recorded in `update.json` beside it. It starts a hidden copy of itself with `--update` and goes on serving; a check
+  never delays, changes or fails a request. The script copies (`node host.js`, install.ps1 and install.sh) never update
+  themselves. On start the host also removes the copy a previous update moved aside.
+- **C17b. What it installs (`--update`):** it reads `latest.json` from the latest GitHub release of
+  Vrajesh-works/agent-proxa: `{ version, sha256, sig }`. It installs only when all of these hold: the version is newer
+  than its own (never a downgrade); `sig` is a valid ECDSA P-384 signature with SHA-384 (the curve current US guidance names until post-quantum signatures are available in Node), by the Proxa release key whose public half is
+  built into the program, over the text `proxa-connector\n<version>\n<sha256>`; and the program downloaded from that
+  version's own release (`connector-v<version>/ProxaConnector.exe`) has exactly that SHA-256. Then it writes the new
+  program beside the old one, moves the running one aside and puts the new one in its place, so the next time Chrome
+  starts the connector it is the new version; a failed step puts the old one back. One update at a time (a lock file,
+  ignored after 10 minutes). It sends nothing about the user: plain HTTPS requests to github.com, and nothing else.
+  Every outcome is one line in the connector log.
+- **C17c. Where the key lives:** the private half is the repository secret `CONNECTOR_SIGNING_KEY`, used only by the
+  release workflow, which signs the built program and attaches `latest.json` to the release
+  (`scripts/sign-connector.mjs`); the workflow fails when the tag is not the program's version or the secret does not
+  match the public key in the program. A release without `latest.json`, or with a wrong signature, is never installed.
+- **C17d. What the user sees:** nothing to do. The installer says the connector keeps itself up to date. Because
+  connector 0.8.0 is the first that updates itself, `CONNECTOR_MIN` becomes 0.8.0, so an older connector shows the
+  Download button once more (C15c) and never again after that. The privacy page says the connector checks GitHub for
+  updates.
