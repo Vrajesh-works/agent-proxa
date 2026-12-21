@@ -122,6 +122,9 @@ test('C18d V4 a field inside a transparent box is never filled (second security 
   w.proxaFill(REC, 'https://job-boards.greenhouse.io');
   assert.equal(w.document.getElementById('fn').value, '');
   assert.equal(w.document.querySelector('input[name="sp3"]:checked'), null);
+  const w2 = page('<div style="opacity:0.3"><div style="opacity:0.2"><label for="fn">First name</label><input id="fn"></div></div>');
+  w2.proxaFill(REC, 'https://job-boards.greenhouse.io');
+  assert.equal(w2.document.getElementById('fn').value, '', 'opacity 0.3 x 0.2 = 0.06 is hidden (third review)');
   assert.equal(w.document.getElementById('em').value, 'alex.rivera@example.com');
 });
 

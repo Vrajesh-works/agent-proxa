@@ -26,7 +26,7 @@ row. "Claude ran" means Claude (Opus 5.5) ran the command in this repository dur
 
 | What | Command | Result | Output |
 |---|---|---|---|
-| Unit and contract tests | `npm test` | 217 of 217 pass (2026-12-21) | `evidence/86-green-transparent-box.txt`; each contract's red run before code and green after: table in `packet/05-gates.md` G0 |
+| Unit and contract tests | `npm test` | 217 of 217 pass (2026-12-21) | `evidence/88-green-faint-box.txt`; each contract's red run before code and green after: table in `packet/05-gates.md` G0 |
 | Fixture eval, 26 deliberate failure cases | `npm run eval` | 22 caught, 4 missed as known gaps (F11, F12, F13, F18), 0 other misses | `evidence/37-eval-fixture-after-c14.txt` (first run, 21 caught and F17 missed: `08-eval-fixture.txt`) |
 | Fresh clone from GitHub | `git clone`, `npm test`, `npm run eval`, `npm run serve` in an empty folder | 190 pass; 22 caught; every page served | `evidence/66-fresh-clone-claude.txt` (Claude, 2026-12-21; not a stranger run) |
 | E2E: the real app and the real unpacked extension in Chromium, seeded Replay model or stand-in tools | `node evidence/e2e/<name>-e2e.mjs` (Playwright, local server) | One log per run; all PASS in the final runs | `evidence/11, 15, 18, 21, 24, 28, 31, 33, 36, 40, 43, 46, 48, 51, 52, 55, 58, 59, 60, 63, 64`; screenshots and what each shows: `evidence/e2e/README.md` |
