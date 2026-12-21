@@ -176,3 +176,19 @@ Defects found while taking these, and fixed before the commit that added them: j
 passed "United States" (the non-US list was short, and the US-name check was case-sensitive, so "United States" never
 counted); the Job search card made the right column of Settings much taller than the left; Reset filters wrapped onto a
 line of its own under the filter pills; toasts covered the pipeline's Jobs screenshot.
+
+## C15: One-click connector
+
+Run by Claude on 2026-12-20 with `connector-e2e.mjs` (log: `../40-e2e-c15-connector.txt`): the built
+`dist/ProxaConnector.exe`, the real extension and the real app in Chromium with the local test account. The script backs up
+the four browser registry keys, points LOCALAPPDATA at a temporary folder, runs the installer, checks the extension reaches
+the installed copy (version 0.6.0), runs `--uninstall`, and restores the keys.
+
+| File | What it shows |
+|---|---|
+| e2e-80-models-connector-installed.png | C15a: once the program is installed, Models has no setup card and Claude shows its real status |
+| e2e-81-models-setup-download.png | C15b: with no connector, the setup card's Download the connector button and the SmartScreen note |
+
+Defects found while taking these, and fixed before the commit that added them: `--uninstall` left its folder behind because
+Node quoted the cleanup command for cmd.exe; a store install would have trusted the `http://localhost:8080` app page (the
+store package now drops it, and the extension trusts only the app sites its manifest lists).

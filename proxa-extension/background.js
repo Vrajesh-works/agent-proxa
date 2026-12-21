@@ -6,8 +6,12 @@ import { PROVIDERS, cleanPrefs } from './core/models.js';
 const get = async k => (await chrome.storage.local.get(k))[k];
 
 // Only the Proxa web app may call the page ops, and only these (security review S1, 2026-12-20).
-// localhost:8080 stays on purpose: the README's local run and the stranger run use it (unpacked extension, not a store build).
-export const APP_ORIGINS = [['http://localhost:8080', '/'], ['https://proxafor.me', '/']];
+// The extension trusts only the app sites its own manifest runs the bridge on (C15d): the unpacked build lists
+// localhost:8080 too, for the README's local run and the stranger run; the Web Store build lists only proxafor.me.
+const KNOWN_APPS = [['http://localhost:8080', '/'], ['https://proxafor.me', '/']];
+export const appOrigins = listed => KNOWN_APPS.filter(([o]) => !Array.isArray(listed) || listed.some(m => m.startsWith(`${o}/`)));
+const listedApps = (() => { try { return chrome.runtime.getManifest().content_scripts.flatMap(c => c.matches); } catch { return null; } })();
+export const APP_ORIGINS = appOrigins(listedApps);
 export const PAGE_OPS = new Set(['ping', 'ask', 'handoff', 'unstage', 'sync', 'forget', 'inbox', 'events']);
 // Job sites the side panel may fill, as optional host permissions the user grants in Chrome's prompt (manifest.json).
 export const ATS = ['https://boards.greenhouse.io/*', 'https://job-boards.greenhouse.io/*', 'https://jobs.lever.co/*', 'https://jobs.ashbyhq.com/*'];
@@ -23,7 +27,7 @@ chrome.sidePanel.setPanelBehavior?.({ openPanelOnActionClick: true }).catch(() =
 const HOST = 'com.proxa.connector';
 const native = (op, payload = {}) => new Promise((res, rej) => {
   chrome.runtime.sendNativeMessage(HOST, { op, payload }, r => {
-    if (chrome.runtime.lastError) return rej(new Error('Proxa Connector not installed. Run proxa-connector/install.ps1 (Windows) or install.sh (Mac), then restart Chrome.'));
+    if (chrome.runtime.lastError) return rej(new Error('Proxa Connector not installed. On Windows download it from https://github.com/Vrajesh-works/agent-proxa/releases/latest/download/ProxaConnector.exe and open it; on a Mac run install.sh. Then restart Chrome.'));
     r?.ok ? res(r.data) : rej(new Error(r?.error || 'Connector error'));
   });
 });
@@ -32,7 +36,7 @@ async function modelStatus() {
   let tools = {}, connector = '', error = '';
   try { ({ connector, ...tools } = await native('status')); } catch (e) { error = e.message; }
   // A connector from before C13 answers for Claude Code only, without per-tool status: it must be installed again.
-  if (connector && !tools.claude) { connector = ''; tools = {}; error = 'The Proxa Connector on this computer is out of date. Run proxa-connector/install.ps1 (Windows) or install.sh (Mac) again from this version of Proxa, then restart Chrome.'; }
+  if (connector && !tools.claude) { connector = ''; tools = {}; error = 'The Proxa Connector on this computer is out of date. On Windows download the new one from https://github.com/Vrajesh-works/agent-proxa/releases/latest/download/ProxaConnector.exe and open it; on a Mac run install.sh again. Then restart Chrome.'; }
   const ready = models.connected.some(p => tools[p]?.installed && tools[p]?.loggedIn);
   return { connector, error, tools, models, ready };
 }

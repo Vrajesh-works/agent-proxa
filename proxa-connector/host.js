@@ -7,7 +7,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const VERSION = '0.5.0';
+const VERSION = '0.6.0';
 // Each call gets its own private folder (mkdtemp, owner-only) as its working folder, removed afterwards.
 const LOG = path.join(os.homedir(), '.proxa-connector.log');
 const log = m => { try { fs.appendFileSync(LOG, `${new Date().toISOString()} ${m}\n`); } catch {} };
@@ -152,7 +152,68 @@ const ops = {
   },
 };
 
-module.exports = { MODELS, CODEX_OFF, argsFor, promptFor, pickBin, quoteWin, ops };
+// C15a: the program installs itself when the user opens it, and is the host when Chrome starts it.
+// The Proxa extension ids allowed to talk to it: the unpacked one (extension-id.json) and the Chrome Web Store one.
+const EXTENSION_IDS = ['hnlbigccpgofefkmdloohacoeoadjnck'];
+const HOST_NAME = 'com.proxa.connector';
+const BROWSERS = ['Google\\Chrome', 'Microsoft\\Edge', 'BraveSoftware\\Brave-Browser', 'Chromium'];
+function modeOf(args, sea) {
+  if (args.some(a => String(a).startsWith('chrome-extension://')) || !sea) return 'host';
+  return args.includes('--uninstall') ? 'uninstall' : 'install';
+}
+function setupPlan({ localAppData, ids = EXTENSION_IDS }) {
+  const dir = path.win32.join(localAppData, 'Proxa', 'Connector');
+  const exe = path.win32.join(dir, 'proxa-connector.exe');
+  return {
+    dir, exe, manifestPath: path.win32.join(dir, `${HOST_NAME}.json`),
+    manifest: { name: HOST_NAME, description: 'Proxa Connector: lets the Proxa extension use your own Claude Code or Codex CLI sign-in', path: exe, type: 'stdio',
+      allowed_origins: ids.map(id => `chrome-extension://${id}/`) },
+    keys: BROWSERS.map(b => `HKCU\\Software\\${b}\\NativeMessagingHosts\\${HOST_NAME}`),
+  };
+}
+const say = m => process.stdout.write(`${m}\n`);
+async function pause() {
+  if (!process.stdin.isTTY) return;
+  say('\nPress Enter to close this window.');
+  await new Promise(res => { process.stdin.resume(); process.stdin.once('data', res); });
+}
+async function install() {
+  const p = setupPlan({ localAppData: process.env.LOCALAPPDATA });
+  say(`Proxa Connector ${VERSION}\n`);
+  fs.mkdirSync(p.dir, { recursive: true });
+  try { fs.rmSync(`${p.exe}.old`, { force: true }); } catch {}
+  if (path.resolve(process.execPath).toLowerCase() !== p.exe.toLowerCase()) {
+    // A copy Chrome is running cannot be overwritten, but it can be moved aside.
+    if (fs.existsSync(p.exe)) fs.renameSync(p.exe, `${p.exe}.old`);
+    fs.copyFileSync(process.execPath, p.exe);
+  }
+  fs.writeFileSync(p.manifestPath, JSON.stringify(p.manifest, null, 2));
+  for (const k of p.keys) execFileSync('reg', ['add', k, '/ve', '/t', 'REG_SZ', '/d', p.manifestPath, '/f'], { stdio: 'ignore' });
+  say(`Installed for this Windows user in ${p.dir}`);
+  say('Registered with Chrome, Edge, Brave and Chromium.\n');
+  const st = await ops.status();
+  let ready = 0;
+  for (const t of ['claude', 'codex']) {
+    const s = st[t] || {};
+    if (s.installed && s.loggedIn) ready++;
+    say(`  ${NAMES[t]}: ${!s.installed ? 'not found on this computer' : s.loggedIn ? 'found and signed in' : `found, not signed in (run "${[t, ...LOGIN[t]].join(' ')}" once)`}`);
+  }
+  say(ready ? '\nDone. Close every Chrome window and open Chrome again, then open Proxa: Profile, Models.'
+    : '\nDone. Install Claude Code or Codex CLI and sign in, then close every Chrome window, open Chrome again and open Proxa: Profile, Models.');
+  say(`To remove it later: "${p.exe}" --uninstall`);
+}
+async function uninstall() {
+  const p = setupPlan({ localAppData: process.env.LOCALAPPDATA });
+  for (const k of p.keys) { try { execFileSync('reg', ['delete', k, '/f'], { stdio: 'ignore' }); } catch { /* not there */ } }
+  fs.rmSync(p.manifestPath, { force: true });
+  if (path.resolve(process.execPath).toLowerCase() === p.exe.toLowerCase()) {
+    // A running program cannot delete itself: a hidden command removes the folder once this one has closed.
+    spawn('cmd.exe', ['/d', '/c', `ping -n 3 127.0.0.1 >nul & rmdir /s /q "${p.dir}"`], { detached: true, stdio: 'ignore', windowsHide: true, windowsVerbatimArguments: true }).unref();
+  } else fs.rmSync(p.dir, { recursive: true, force: true });
+  say('Proxa Connector removed. Restart Chrome to finish.');
+}
+
+module.exports = { MODELS, CODEX_OFF, argsFor, promptFor, pickBin, quoteWin, ops, EXTENSION_IDS, modeOf, setupPlan };
 
 // Native messaging framing: 4-byte little-endian length + UTF-8 JSON.
 function send(obj) {
@@ -160,7 +221,7 @@ function send(obj) {
   const h = Buffer.alloc(4); h.writeUInt32LE(b.length, 0);
   process.stdout.write(Buffer.concat([h, b]));
 }
-if (require.main === module) {
+function serve() {
   let buf = Buffer.alloc(0), busy = 0, ended = false;
   const maybeExit = () => { if (ended && !busy) process.exit(0); };
   process.stdin.on('data', chunk => {
@@ -179,4 +240,14 @@ if (require.main === module) {
     }
   });
   process.stdin.on('end', () => { ended = true; maybeExit(); });
+}
+
+// node:sea exists from Node 20.12; as a script (or on an older Node) the program is not a single executable.
+const isSea = () => { try { return require('node:sea').isSea(); } catch { return false; } };
+if (require.main === module || isSea()) {
+  const mode = modeOf(process.argv.slice(2), isSea());
+  if (mode === 'host') serve();
+  else (mode === 'install' ? install() : uninstall())
+    .catch(e => say(`\nSomething went wrong: ${e.message}\nClose Chrome and open this file again.`))
+    .then(pause).then(() => process.exit(0));
 }

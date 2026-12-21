@@ -7,7 +7,7 @@ import { connection, ask } from './ai.js';
 import { icon, hydrateIcons } from './icons.js';
 import { symbol, lockup } from './brand.js';
 import * as auth from './auth.js';
-import { GOOGLE_CLIENT_ID } from './config.js';
+import { GOOGLE_CLIENT_ID, CONNECTOR_DOWNLOAD, EXTENSION_STORE_URL } from './config.js';
 import { extractText } from './upload.js';
 import { DEMO_RESUME_TEXT } from './demo.js';
 import { DEFAULTS as FIND, fetchBoards, greenhouseDetail } from './finder.js';
@@ -763,6 +763,7 @@ const LIMIT = {
   codex: 'Codex has no single switch for its tools, so Proxa turns off each one that acts: the shell, commands, apps, browser, images, plugins and web search. It runs in a read-only sandbox in an empty temporary folder, so it cannot change files. A tool added in a later Codex version could still be on until Proxa turns it off too.',
 };
 let connectOpen = false;
+const ON_WINDOWS = /win/i.test(navigator.userAgentData?.platform || navigator.platform || '');
 async function saveModels(patch) {
   const s = await db.getSettings();
   await db.kvSet('settings', { ...s, models: cleanPrefs({ ...cleanPrefs(s.models), ...patch }) });
@@ -788,8 +789,10 @@ async function models() {
   };
   const more = AVAILABLE.filter(p => !prefs.connected.includes(p)), soon = Object.keys(PROVIDERS).filter(p => PROVIDERS[p].soon);
   const steps = [
-    ['Add the extension', 'chrome://extensions, turn on Developer mode, Load unpacked, choose the proxa-extension folder', c.extension],
-    ['Install the connector', 'Run proxa-connector/install.ps1 (Windows) or install.sh (Mac), then restart Chrome', c.connector],
+    ['Add the extension', EXTENSION_STORE_URL ? `Add it from the Chrome Web Store, then come back to this page.<span class="step-act"><a class="btn sm pri" href="${EXTENSION_STORE_URL}" target="_blank" rel="noopener">${icon('plus')}Add to Chrome</a></span>`
+      : 'chrome://extensions, turn on Developer mode, Load unpacked, choose the proxa-extension folder', c.extension],
+    ['Install the connector', ON_WINDOWS ? `Download it and open ProxaConnector.exe once, then close every Chrome window and open Chrome again. Windows does not know this small program yet: if it says it protected your PC, click More info, then Run anyway.<span class="step-act"><a class="btn sm pri" href="${CONNECTOR_DOWNLOAD}">${icon('download')}Download the connector</a></span>`
+      : 'Run sh proxa-connector/install.sh from the Proxa folder (needs Node.js), then close every Chrome window and open Chrome again', c.connector],
     ['Sign in to a model tool', 'Claude Code or Codex CLI, with your own account', false]];
   const setup = !c.extension || !c.connector ? `<div class="card md-setup"><div class="card-h"><h3>Set up once</h3><span class="chip c-queued">${!c.extension ? 'Extension missing' : /out of date/.test(c.error) ? 'Connector out of date' : 'Connector missing'}</span></div><div class="card-b">${/out of date/.test(c.error) ? `<div class="banner bad">${icon('alert')}<div class="grow">${esc(c.error)}</div></div>` : ''}<div class="steps">${steps.map(([t, d, done], i) => `<div class="step"><span class="n ${done ? 'done' : ''}">${done ? icon('check') : i + 1}</span><div><b>${t}</b><span>${d}</span></div></div>`).join('')}</div></div></div>` : '';
   const picker = connectOpen && more.length ? `<div class="card md-pick"><div class="card-h"><h3>Connect a model</h3><button class="btn sm ghost" id="md-x" aria-label="Close">${icon('x')}</button></div><div class="card-b"><div class="md-opts">${more.map(p => `<button class="md-opt" data-add="${p}"><b>${esc(PROVIDERS[p].name)}</b><span>${esc(PROVIDERS[p].cli)} · ${esc(PROVIDERS[p].by)}</span>${tool(p).installed ? '<span class="chip c-offer">Found on this computer</span>' : c.connector ? '<span class="chip c-queued">Not installed</span>' : ''}</button>`).join('')}${soon.map(p => `<button class="md-opt" disabled data-soon="${p}"><b>${esc(PROVIDERS[p].name)}</b><span>${esc(PROVIDERS[p].cli)} · ${esc(PROVIDERS[p].by)}</span><span class="chip">Coming soon</span></button>`).join('')}</div>

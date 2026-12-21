@@ -52,8 +52,13 @@ Credentials, OAuth client ID, Web application, authorized JavaScript origins `ht
 1. `chrome://extensions`, turn on Developer mode, **Load unpacked**, choose the `proxa-extension` folder.
 2. Install the connector, then restart Chrome (again after you update Proxa: an old connector is reported as out of
    date):
-   - Windows: `powershell -ExecutionPolicy Bypass -File proxa-connector\install.ps1`
-   - macOS or Linux: `sh proxa-connector/install.sh`
+   - Windows: download `ProxaConnector.exe` from the latest release (Profile, Models links it) and open it once. It
+     copies itself to `%LOCALAPPDATA%\Proxa\Connector` and registers with Chrome, Edge, Brave and Chromium for
+     this Windows user; `ProxaConnector.exe --uninstall` removes it. It is not code-signed yet, so SmartScreen asks:
+     More info, Run anyway. Built from `proxa-connector/host.js` by `node scripts/build-connector.mjs` (a Node single
+     executable application); a `connector-v*` tag builds and releases it (`.github/workflows/connector.yml`).
+   - From the repository instead: `powershell -ExecutionPolicy Bypass -File proxa-connector\install.ps1` (Windows)
+     or `sh proxa-connector/install.sh` (macOS or Linux).
 3. Sign in to the tool you use, once, in a terminal: `claude auth login` or `codex login`. Proxa never sees
    the sign-in.
 4. In the app, **Profile, Models**: Claude is connected to start with; **+ Connect a model** adds ChatGPT (Codex CLI);
@@ -127,6 +132,8 @@ nothing. **Download CSV** exports the list.
 | `proxa-extension/` | Chrome extension: passes model requests from the app to the connector, shows the app's account and models, reads a job posting (`job.js`) and fills application forms (`fill.js`) on your click, in the side panel. Keeps byte-for-byte copies of the app's matching and model modules (`finder.js`, `core/`). No standing access to any site |
 | `proxa-connector/` | Native messaging host: runs your own Claude Code or Codex CLI, locked down, in a temporary folder |
 | `docs/CONTRACT.md` | The contract, written before the core code |
+| `docs/webstore/` | The Chrome Web Store listing: text, permission and data answers, screenshots |
+| `scripts/` | Local server, the connector build (`build-connector.mjs`), the store package (`package-extension.mjs`) and store images (`webstore-assets.mjs`) |
 | `tests/`, `evidence/` | Tests and saved red/green runs, E2E screenshots |
 | `eval/`, `controlled-failure/` | Evaluation and the controlled failure |
 | `audit/` | Independent review findings |
@@ -135,7 +142,7 @@ nothing. **Download CSV** exports the list.
 ## Status, 2026-12-20
 
 What ran:
-- the tests, 156 of 156;
+- the tests, 162 of 162;
 - the fixture eval: 26 cases, 21 caught, 5 known gaps missed;
 - a Playwright E2E run of the whole pipeline in local test mode (`evidence/28-e2e-c12.txt`);
 - autofill on a fixture form, and the real extension's handoff in Chromium (`evidence/11-autofill-e2e.txt`);
@@ -148,6 +155,9 @@ What ran:
   Coming soon and cannot be picked (`evidence/33-e2e-c13-gemini-soon.txt`);
 - Jobs filters (C14): one search, then every filter changes the list at once with no new board request, and Greenhouse
   descriptions are read only for the jobs shown (`evidence/36-e2e-c14.txt`);
+- the one-click connector (C15): the built `ProxaConnector.exe` installs into a temporary LocalAppData, the real
+  extension reaches it, Models drops its setup card, and `--uninstall` removes the keys and the folder; the real
+  browser registrations are backed up and restored (`evidence/40-e2e-c15-connector.txt`);
 - one dev-split live call through the connector.
 
 Not run yet, each recorded in its own file once it runs:

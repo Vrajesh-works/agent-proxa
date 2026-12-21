@@ -1,0 +1,27 @@
+// C15b (docs/CONTRACT.md): builds dist/ProxaConnector.exe, the one-click Proxa Connector for Windows, as a Node single
+// executable application: this Node's own program with proxa-connector/host.js inside. Run on Windows with Node 22:
+//   node scripts/build-connector.mjs
+// The GitHub workflow .github/workflows/connector.yml runs the same script and attaches the result to a release.
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
+
+if (process.platform !== 'win32') { console.error('Build the Windows connector on Windows.'); process.exit(1); }
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const DIST = join(ROOT, 'dist');
+const EXE = join(DIST, 'ProxaConnector.exe'), BLOB = join(DIST, 'sea-prep.blob'), CONFIG = join(DIST, 'sea-config.json');
+mkdirSync(DIST, { recursive: true });
+rmSync(EXE, { force: true });
+
+writeFileSync(CONFIG, JSON.stringify({ main: join(ROOT, 'proxa-connector', 'host.js'), output: BLOB, disableExperimentalSEAWarning: true }));
+execFileSync(process.execPath, ['--experimental-sea-config', CONFIG], { stdio: 'inherit' });
+copyFileSync(process.execPath, EXE);
+// postject puts the script into the copy of node.exe; the fuse is Node's documented sentinel for single executables.
+execFileSync('npx', ['--yes', 'postject@1.0.0-alpha.6', EXE, 'NODE_SEA_BLOB', BLOB, '--sentinel-fuse', 'NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2'], { stdio: 'inherit', shell: true });
+rmSync(BLOB, { force: true }); rmSync(CONFIG, { force: true });
+
+const sha = createHash('sha256').update(readFileSync(EXE)).digest('hex');
+writeFileSync(`${EXE}.sha256`, `${sha}  ProxaConnector.exe\n`);
+console.log(`Built ${EXE} (Node ${process.version})\nSHA-256 ${sha}`);

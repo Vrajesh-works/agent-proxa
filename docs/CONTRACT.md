@@ -297,3 +297,31 @@ plumbing (which company boards are read, title words that rule a job out) out of
   and the results with a count; **Reset filters** appears when a filter differs from its default. The company boards,
   the excluded title words and the companies to skip move to Profile, Settings, **Job search**, with Reset to the
   defaults. The filters are saved with the criteria, so the extension (C8b) screens with the same choices.
+
+## C15. One-click connector and the Chrome Web Store package (draft 2026-12-20, before the code)
+
+Vrajesh asked on 2026-12-20 that installing the connector not need a terminal, and that the extension go to the Chrome
+Web Store. A website or extension cannot install or start a program on the user's computer (Chrome forbids it), so
+the connector stays a separate program, installed with one download.
+
+- **C15a. One program, three modes (`proxa-connector/host.js`, still one file):** built as a single Windows program
+  (`ProxaConnector.exe`, Node's single executable application, by `scripts/build-connector.mjs`). Started by Chrome
+  (an argument that starts with `chrome-extension://`) it is the native messaging host, exactly as before. Opened by
+  the user (no such argument) it installs itself for the current Windows user, no administrator needed: copies itself
+  to `%LOCALAPPDATA%\Proxa\Connector`, writes the host manifest there with the Proxa extension ids (the unpacked id in
+  `extension-id.json` and, once known, the Web Store id) as the only allowed origins, registers it under
+  `HKCU\Software\...\NativeMessagingHosts\com.proxa.connector` for Chrome, Edge, Brave and Chromium, and says which
+  model tools it found and whether each is signed in. With `--uninstall` it removes those keys, the manifest and the
+  program. Run as a script (`node host.js`, the install.ps1 and install.sh path), it is always the host, as before.
+  It never reads or stores a credential; it writes nothing outside that folder and those keys.
+- **C15b. Where it comes from:** a GitHub Actions workflow builds the program on Windows from the tagged source and
+  attaches it, with its SHA-256, to a GitHub release; nothing binary is committed. The program is not code-signed, so
+  Windows SmartScreen warns on first run; Profile, Models says so and how to continue.
+- **C15c. Where the user sees it:** Profile, Models, Set up once: on Windows **Download the connector** (the latest
+  release), open it, restart Chrome; elsewhere the install.sh line. The extension's own messages point to the same
+  download. The page notices the connector on its own once Chrome restarts.
+- **C15d. Web Store package (`scripts/package-extension.mjs`):** zips `proxa-extension/` for upload, without the
+  development `key` (the store assigns its own id) and without the `http://localhost:8080` app page, so a store
+  install trusts only proxafor.me (the background trusts only the app sites its manifest lists); nothing else changes. `docs/webstore/` holds the listing text,
+  the reason for each permission, the data use answers and the screenshots, all matching the privacy policy. Uploading
+  and paying the developer fee are the owner's steps.
