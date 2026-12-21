@@ -1,9 +1,10 @@
 // C16 E2E: sign in to a model from Proxa. The real app, the real unpacked extension and the real Proxa Connector
 // (this repo's host.js) in Chromium. Flow: local test sign-in -> Profile, Models: Claude installed, not signed in ->
-// the side panel's Sign in opens Profile, Models -> Connect a model adds ChatGPT and starts its sign-in: the card shows
-// OpenAI's link and the one-time code, Copy, Open sign-in page -> the tool finishes -> Ready, without a reload ->
-// Sign in with Claude: Anthropic's full link and a paste field -> leave the page and come back: still waiting ->
-// a wrong code fails with the tool's own words -> Try again, Cancel stops the tool -> Try again, a good code -> Ready.
+// the side panel's Sign in opens Profile, Models -> Connect a model adds ChatGPT and opens the Proxa sign-in tab
+// (an extension page): OpenAI's link and the one-time code, Copy, Open sign-in page; the app page holds neither and
+// cannot ask for them -> the tool finishes -> the tab closes, ChatGPT Ready -> a signed-in tool cannot be signed in
+// again -> Sign in with Claude: Anthropic's full link and a paste field -> leave the app page and come back ->
+// a wrong code fails with the tool's words -> closing the tab, and Cancel, stop the tool -> a good code -> Ready.
 //
 // Test shims, all outside the code under test:
 // 1. Chromium finds native hosts under HKCU\Software\Chromium. For this run that key points at this repo's connector;
@@ -92,10 +93,13 @@ try {
   let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
   const extId = new URL(sw.url()).host;
   log('extension', await sw.evaluate(() => chrome.runtime.getManifest().version));
+  const isSignTab = pg => pg.url().startsWith(`chrome-extension://${extId}/signin.html`);
+  const nextTab = () => ctx.waitForEvent('page', { predicate: isSignTab });
 
   const app = await ctx.newPage();
   app.on('pageerror', e => errors.push(`app: ${e.message}`));
   app.on('console', m => m.type() === 'error' && !/Failed to load resource|GSI_LOGGER]: The given origin is not allowed/.test(m.text()) && errors.push(`app: ${m.text()}`));
+  const watchTab = pg => { pg.on('pageerror', e => errors.push(`sign-in tab: ${e.message}`)); pg.on('console', m => m.type() === 'error' && errors.push(`sign-in tab: ${m.text()}`)); return pg; };
   await app.goto(`${APP}#/home?e2e=1`); await app.reload();
   await app.waitForSelector('.nav[data-n="agent"]');
   // A master from the sample (Replay model), so the app syncs and the side panel knows where the app is.
@@ -122,74 +126,118 @@ try {
   expect('and it opens Profile, Models in the app', opened.url() === `${APP}#/profile/models`, opened.url());
   await opened.close(); await panel.close();
 
-  // ---- ChatGPT: Connect a model starts its sign-in; link and one-time code (C16a-c) ----
+  // ---- ChatGPT: Connect a model opens the Proxa sign-in tab with the link and the code (C16b, C16c) ----
   await app.bringToFront();
   await app.click('#md-add');
-  await app.click('[data-add="codex"]');
-  await app.waitForSelector('.md[data-p="codex"] .sg-code code');
-  const c1 = await cardText(app, 'codex');
-  expect('connecting ChatGPT goes straight into its sign-in: the two steps and the code', /1 Open OpenAI's sign-in page/.test(c1) && /2 Enter this code there/.test(c1) && c1.includes(CODE), c1);
-  expect('the code expires note and a way to cancel', /expires in 15 minutes/.test(c1) && /Waiting for you to finish signing in/.test(c1) && /Cancel/.test(c1), c1);
-  const href = await card(app, 'codex').locator('[data-signopen]').getAttribute('href');
-  expect('Open sign-in page is OpenAI\'s own device page', href === 'https://auth.openai.com/codex/device', href);
-  await card(app, 'codex').locator('[data-copy]').click();
+  const [tab1] = await Promise.all([nextTab(), app.click('[data-add="codex"]')]);
+  watchTab(tab1);
+  await tab1.waitForSelector('#si-code');
+  const t1 = flat(await tab1.locator('main').innerText());
+  expect('connecting ChatGPT opens the Proxa sign-in tab: OpenAI\'s page and the code', /Sign in with ChatGPT/.test(t1) && /1 Open OpenAI's sign-in page/.test(t1) && /2 Enter this code there/.test(t1) && t1.includes(CODE), t1);
+  expect('the tab says the web page never sees the link or the code', /the Proxa web page never sees them/.test(t1), t1);
+  expect('Open sign-in page is OpenAI\'s own device page', (await tab1.locator('#si-open').getAttribute('href')) === 'https://auth.openai.com/codex/device', '');
+  await tab1.click('#si-copy');
+  await tab1.waitForSelector('#si-copy:text("Copied")');
+  await app.bringToFront();   // read back from the app page, which may read the clipboard in this test
   expect('Copy puts the code on the clipboard', (await app.evaluate(() => navigator.clipboard.readText())) === CODE, '');
-  const [auth] = await Promise.all([ctx.waitForEvent('page'), card(app, 'codex').locator('[data-signopen]').click()]);
+  await tab1.bringToFront();
+  const [auth] = await Promise.all([ctx.waitForEvent('page'), tab1.click('#si-open')]);
   await auth.waitForLoadState();
-  expect('it opens in a new tab', auth.url() === 'https://auth.openai.com/codex/device', auth.url());
+  expect('it opens OpenAI\'s page in a new tab', auth.url() === 'https://auth.openai.com/codex/device', auth.url());
   await auth.close();
-  await app.bringToFront(); await noToasts(app); await app.waitForTimeout(400);
+  // The security property itself: the app page has neither the code nor the link, and cannot ask for them.
+  await app.waitForSelector('.md[data-p="codex"] .md-sign');
+  const appHtml = await app.content();
+  expect('the app card waits for the Proxa tab', /Finish signing in in the Proxa tab that opened/.test(await cardText(app, 'codex')), await cardText(app, 'codex'));
+  expect('the app page holds neither the code nor the sign-in link', !appHtml.includes(CODE) && !appHtml.includes('auth.openai.com'), '');
+  const asPage = (op, payload) => app.evaluate(([op, payload]) => new Promise(res => {
+    const id = `t${Math.random()}`;
+    addEventListener('message', function on(e) { if (e.data?.proxa === 'ext-res' && e.data.id === id) { removeEventListener('message', on); res(e.data); } });
+    postMessage({ proxa: 'ext-req', id, op, payload }, location.origin);
+  }), [op, payload]);
+  const full = await asPage('signin', { action: 'state' });
+  expect('a page asking for the full sign-in (link and code) is refused', full.ok === false, full);
+  const seen = await asPage('signinPage', { action: 'state' });
+  expect('what a page may read: only the tool and how far it got', seen.ok && JSON.stringify(Object.keys(seen.data).sort()) === '["error","provider","state"]' && !JSON.stringify(seen.data).includes(CODE), seen);
+  const codeTry = await asPage('signinPage', { action: 'code', provider: 'claude', code: 'GOOD#state' });
+  expect('and a page cannot pass a code to the tool', codeTry.ok === false && /Unknown action/.test(codeTry.error), codeTry);
+  await tab1.bringToFront(); await tab1.waitForTimeout(300);
+  await shot(tab1, 'e2e-82-signin-chatgpt.png');
+  await tab1.setViewportSize({ width: 390, height: 760 }); await tab1.waitForTimeout(300);
+  await shot(tab1, 'e2e-83-signin-chatgpt-mobile.png');
+  await tab1.setViewportSize({ width: 1360, height: 860 });
+  await app.bringToFront(); await noToasts(app); await app.waitForTimeout(300);
   await card(app, 'codex').scrollIntoViewIfNeeded();
-  await shot(app, 'e2e-82-signin-chatgpt.png');
-  await app.setViewportSize({ width: 390, height: 844 }); await app.waitForTimeout(400);
-  await card(app, 'codex').locator('.md-sign').scrollIntoViewIfNeeded(); await noToasts(app);
-  await shot(app, 'e2e-83-signin-chatgpt-mobile.png');
-  await app.setViewportSize({ width: 1360, height: 860 });
+  await shot(app, 'e2e-87-signin-app-waiting.png');
   writeFileSync(flag('codex-approve'), '');   // shim 2: the person finished on OpenAI's page
+  await tab1.waitForSelector('text=Signed in to Codex CLI');
+  expect('the tab says it is signed in', true, '');
+  await tab1.waitForEvent('close', { timeout: 8000 });
+  expect('then closes by itself', tab1.isClosed(), '');
   await waitCard(app, 'codex', /Ready, ChatGPT plan/);
-  expect('once the tool finishes, ChatGPT is Ready without a reload', /Ready, ChatGPT plan/.test(await cardText(app, 'codex')), await cardText(app, 'codex'));
-  expect('and a toast says so', /Signed in to Codex CLI/.test(await app.locator('.toasts').innerText().catch(() => '')), '');
+  expect('ChatGPT is Ready in the app without a reload', /Ready, ChatGPT plan/.test(await cardText(app, 'codex')), await cardText(app, 'codex'));
 
-  // ---- Claude: the full link, then leave and come back ----
-  await app.click('[data-signin="claude"]');
-  await app.waitForSelector('.md[data-p="claude"] .sg-paste');
-  const c2 = await cardText(app, 'claude');
-  expect('Claude: sign in on Anthropic\'s page, and a field for a code if the page shows one', /1 Sign in on Anthropic's page/.test(c2) && /Proxa notices when you are done/.test(c2) && /2 The page shows a code instead\?/.test(c2), c2);
-  const chref = await card(app, 'claude').locator('[data-signopen]').getAttribute('href');
-  expect('the link is the full one Claude handed its browser (it finishes on this computer), not the printed one', chref === FULL, chref);
-  await noToasts(app); await app.waitForTimeout(300);
-  await card(app, 'claude').scrollIntoViewIfNeeded();
-  await shot(app, 'e2e-84-signin-claude.png');
+  // ---- A tool that is already signed in cannot be signed in again (no page can swap the account) ----
+  const [tab2] = await Promise.all([nextTab(), asPage('signinPage', { action: 'open', provider: 'codex' })]);
+  watchTab(tab2);
+  await tab2.waitForSelector('text=The sign-in did not finish');
+  expect('opening a sign-in for signed-in ChatGPT is refused: sign out in a terminal first', /Codex CLI is already signed in/.test(await tab2.locator('main').innerText()), await tab2.locator('main').innerText());
+  await tab2.close();
+
+  // ---- Claude: the full link; leave the app page and come back ----
+  await app.bringToFront();
+  const [tab3] = await Promise.all([nextTab(), app.click('[data-signin="claude"]')]);
+  watchTab(tab3);
+  await tab3.waitForSelector('#si-paste');
+  const t3 = flat(await tab3.locator('main').innerText());
+  expect('Claude: sign in on Anthropic\'s page, and a field for a code if the page shows one', /1 Sign in on Anthropic's page/.test(t3) && /This tab notices when you are done/.test(t3) && /2 The page shows a code instead\?/.test(t3), t3);
+  expect('the link is the full one Claude handed its browser (it finishes on this computer)', (await tab3.locator('#si-open').getAttribute('href')) === FULL, '');
+  await tab3.waitForTimeout(300); await shot(tab3, 'e2e-84-signin-claude.png');
+  await app.bringToFront();
   await app.evaluate(() => { location.hash = '#/home'; });
-  await app.waitForTimeout(1500);
+  await app.waitForTimeout(1200);
   await app.evaluate(() => { location.hash = '#/profile/models'; });
-  await app.waitForSelector('.md[data-p="claude"] .sg-paste');
-  expect('leaving Profile, Models and coming back shows the same sign-in, still waiting', (await card(app, 'claude').locator('[data-signopen]').getAttribute('href')) === FULL, '');
+  await app.waitForSelector('.md[data-p="claude"] .md-sign');
+  expect('leaving Profile, Models and coming back shows the same sign-in, still waiting', /Finish signing in in the Proxa tab/.test(await cardText(app, 'claude')), await cardText(app, 'claude'));
 
-  // ---- A wrong code fails with the tool's words; Cancel stops the tool ----
-  await card(app, 'claude').locator('.sg-paste input').fill('WRONG');
-  await card(app, 'claude').locator('.sg-paste button').click();
-  await app.waitForSelector('.md[data-p="claude"] .sg-err');
-  const c3 = await cardText(app, 'claude');
-  expect('a wrong code: the card says why, in Claude\'s own words, and offers Try again', /That code wasn't accepted/.test(c3) && /Try again/.test(c3), c3);
-  await noToasts(app); await app.waitForTimeout(300);
-  await card(app, 'claude').scrollIntoViewIfNeeded();
-  await shot(app, 'e2e-85-signin-failed.png');
-  await app.click('[data-signin="claude"]');
-  await app.waitForSelector('.md[data-p="claude"] [data-signcancel]');
-  const pid = Number(readFileSync(flag('claude.pid'), 'utf8'));
-  await app.click('[data-signcancel="claude"]');
-  await app.waitForSelector('.md[data-p="claude"] [data-signin="claude"]');
-  await app.waitForTimeout(800);
-  expect('Cancel: back to Sign in with Claude, and the tool is stopped', /Sign in with Claude/.test(await cardText(app, 'claude')) && !alive(pid), { alive: alive(pid) });
+  // ---- A wrong code fails with the tool's words, in the tab and on the card ----
+  await tab3.bringToFront();
+  await tab3.fill('#si-paste input', 'WRONG');
+  await tab3.click('#si-paste button');
+  await tab3.waitForSelector('text=The sign-in did not finish');
+  const t4 = flat(await tab3.locator('main').innerText());
+  expect('a wrong code: the tab says why, in Claude\'s own words, and offers Try again', /That code wasn't accepted/.test(t4) && !/Paste code|https/.test(t4) && /Try again/.test(t4), t4);
+  await tab3.waitForTimeout(300); await shot(tab3, 'e2e-85-signin-failed.png');
+  await waitCard(app, 'claude', /Try again/);
+  expect('and the app card says the same', /That code wasn't accepted/.test(await cardText(app, 'claude')), await cardText(app, 'claude'));
+
+  // ---- Closing the tab, or Cancel, stops the tool ----
+  await tab3.click('#si-again');
+  await tab3.waitForSelector('#si-paste');
+  let pid = Number(readFileSync(flag('claude.pid'), 'utf8'));
+  await tab3.close();
+  await waitCard(app, 'claude', /Sign in with Claude/);
+  await app.waitForTimeout(600);
+  expect('closing the sign-in tab cancels it, and the tool is stopped', !alive(pid), { alive: alive(pid) });
+  const [tab4] = await Promise.all([nextTab(), app.click('[data-signin="claude"]')]);
+  watchTab(tab4);
+  await tab4.waitForSelector('#si-x');
+  pid = Number(readFileSync(flag('claude.pid'), 'utf8'));
+  await Promise.all([tab4.waitForEvent('close', { timeout: 8000 }), tab4.click('#si-x', { noWaitAfter: true })]);
+  await waitCard(app, 'claude', /Sign in with Claude/);
+  await app.waitForTimeout(600);
+  expect('Cancel closes the tab, stops the tool, and the card offers Sign in again', !alive(pid), { alive: alive(pid) });
 
   // ---- A good code: Ready ----
-  await app.click('[data-signin="claude"]');
-  await app.waitForSelector('.md[data-p="claude"] .sg-paste');
-  await card(app, 'claude').locator('.sg-paste input').fill('  GOOD#state ');
-  await card(app, 'claude').locator('.sg-paste button').click();
+  const [tab5] = await Promise.all([nextTab(), app.click('[data-signin="claude"]')]);
+  watchTab(tab5);
+  await tab5.waitForSelector('#si-paste');
+  await tab5.fill('#si-paste input', '  GOOD#state ');
+  await tab5.click('#si-paste button');
+  await tab5.waitForEvent('close', { timeout: 10000 });
   await waitCard(app, 'claude', /Ready, pro plan/);
-  expect('a good code: Claude is Ready without a reload', /Ready, pro plan/.test(await cardText(app, 'claude')), await cardText(app, 'claude'));
+  expect('a good code: the tab closes and Claude is Ready without a reload', /Ready, pro plan/.test(await cardText(app, 'claude')), await cardText(app, 'claude'));
+  expect('the app tab is in front again', await app.evaluate(() => document.visibilityState === 'visible'), '');
   expect('nothing to sign in to is left on either card', !(await app.locator('[data-signin], .md-sign').count()), '');
   expect('the Models page shows no email', !/[\w.+-]+@[\w-]+\.[\w.]+/.test(await app.locator('#pbody').innerText()), '');
   await noToasts(app); await app.waitForTimeout(300);

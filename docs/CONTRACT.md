@@ -343,16 +343,23 @@ own official sign-in and shows the link and code that tool prints. The tool keep
   anthropic.com; Codex: auth.openai.com, chatgpt.com, openai.com). When the tool exits the connector sends one event:
   signed in (exit 0) or failed, with the tool's last words. Op `signinCode` passes a code the user pasted from
   Claude's page to the tool's standard input (Claude only; letters, digits and `-_#.~%+=/` only, at most 2000).
-  Op `signinCancel` stops it, and so does closing the connection. At most one sign-in per tool; each stops after 15
+  Op `signinCancel` stops it, and so does closing the connection. Op `signin` checks the tool's status first and refuses a tool that is already signed in. At most one sign-in per tool; each stops after 15
   minutes. Gemini is refused, as in C13a. The old `login` op, which opened a terminal window, is removed.
-- **C16b. The extension holds one sign-in (`proxa-extension/background.js`):** page op `signin` with action `start`,
-  `state`, `code` or `cancel`, from the Proxa app only. It keeps one sign-in at a time on a native messaging port
-  (starting another stops the first), checks the link again with the same rule, and forgets its cached model status
-  when the sign-in ends so the app sees the new status at once. A connector without `signin` is reported as out of
-  date, with the download link.
+- **C16b. The extension holds one sign-in, and only the extension sees its link and code
+  (`proxa-extension/background.js`, `signin.html`):** a security review of the first version (2026-12-20) found that
+  giving the link and code to the web page let any script on a trusted app page sign the user's tool in to the
+  attacker's own account (approve the device code, or finish the link and paste the code back). So the web page gets
+  only page op `signinPage`: `open` (start the sign-in and open the extension's own sign-in tab), `state` (signed in,
+  failed or cancelled, without link or code) and `cancel`. The link, the code and the paste field exist only in the
+  extension's sign-in tab, which web pages cannot read, through op `signin` (extension pages only). One sign-in at a
+  time on a native messaging port (starting another stops the first); the link is checked again with the same rule;
+  the cached model status is forgotten when it ends. When it ends signed in, the tab says so, closes, and the app tab
+  comes back. A connector without `signin` is reported as out of date, with the download link.
+  The connector refuses to start a sign-in for a tool that is already signed in (C16a), so no page can replace the
+  user's account; using another account means signing out in a terminal first.
 - **C16c. Where the user sees it:** Profile, Models: a model that is installed and not signed in has **Sign in with
-  ChatGPT** or **Sign in with Claude** on its card. ChatGPT: the card shows Open sign-in page (OpenAI's page, in a new
-  tab) and the code to type there, with Copy. Claude: Open sign-in page, and a field for the code if the page shows
-  one. Both wait, can be cancelled, say why a sign-in failed, and turn into Ready without a reload. Connecting a model
-  that is installed and not signed in starts its sign-in. The terminal command stays as a fallback line. The side
-  panel's Sign in opens Profile, Models in the app.
+  ChatGPT** or **Sign in with Claude** on its card. It opens the Proxa sign-in tab: ChatGPT: Open sign-in page
+  (OpenAI's page) and the code to type there, with Copy; Claude: Open sign-in page, and a field for the code if the
+  page shows one. The card waits ("Finish signing in in the Proxa tab"), can be cancelled, says why a sign-in failed,
+  and turns into Ready without a reload. Connecting a model that is installed and not signed in starts its sign-in.
+  The terminal command stays as a fallback line. The side panel's Sign in opens Profile, Models in the app.

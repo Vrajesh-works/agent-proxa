@@ -1,5 +1,5 @@
 // Content script on the Proxa web app: relays page messages to the extension. Only a fixed set of ops is allowed.
-const OPS = new Set(['ping', 'ask', 'handoff', 'unstage', 'sync', 'forget', 'inbox', 'events', 'signin']);
+const OPS = new Set(['ping', 'ask', 'handoff', 'unstage', 'sync', 'forget', 'inbox', 'events', 'signinPage']);
 window.addEventListener('message', async e => {
   if (e.source !== window || e.data?.proxa !== 'ext-req') return;
   const { id, op, payload } = e.data;

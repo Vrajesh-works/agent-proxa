@@ -8,7 +8,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const VERSION = '0.7.0';
+const VERSION = '0.7.1';
 // Each call gets its own private folder (mkdtemp, owner-only) as its working folder, removed afterwards.
 const LOG = path.join(os.homedir(), '.proxa-connector.log');
 const log = m => { try { fs.appendFileSync(LOG, `${new Date().toISOString()} ${m}\n`); } catch {} };
@@ -172,10 +172,12 @@ function stopSignin(provider) {
   delete sessions[provider];
   killTree(s.p);
 }
-function startSignin(provider) {
+async function startSignin(provider) {
   const args = signinArgs(provider);
   const bin = findBin(provider);
   if (!bin) throw new Error(`${NAMES[provider]} is not installed on this computer.`);
+  // Never over a signed-in account (security review of C16, 2026-12-20): no page can switch the user's tool to another account.
+  if ((await statusOf(provider)).loggedIn) throw new Error(`${NAMES[provider]} is already signed in. To use another account, sign out in a terminal first (${provider === 'claude' ? 'claude auth logout' : 'codex logout'}).`);
   stopSignin(provider);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'proxa-signin-'));
   fs.chmodSync(dir, 0o700);

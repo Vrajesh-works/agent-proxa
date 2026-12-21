@@ -134,7 +134,7 @@ test('C13c the ask op is rebuilt from known fields, capped, and refuses an unkno
   assert.equal(cleanAsk({ provider: 'claude' }).max_tokens, 4000);
   assert.throws(() => cleanAsk({ provider: 'api-key' }), /provider/);
   assert.throws(() => cleanAsk({}), /provider/);
-  assert.deepEqual([...PAGE_OPS].sort(), ['ask', 'events', 'forget', 'handoff', 'inbox', 'ping', 'signin', 'sync', 'unstage']);
+  assert.deepEqual([...PAGE_OPS].sort(), ['ask', 'events', 'forget', 'handoff', 'inbox', 'ping', 'signinPage', 'sync', 'unstage']);
   const bridgeOps = readFileSync(new URL('../proxa-extension/bridge.js', import.meta.url), 'utf8').match(/OPS = new Set\(\[([^\]]*)\]/)[1];
   assert.deepEqual(bridgeOps.match(/'(\w+)'/g).map(s => s.slice(1, -1)).sort(), [...PAGE_OPS].sort());
 });

@@ -12,7 +12,7 @@ const KNOWN_APPS = [['http://localhost:8080', '/'], ['https://proxafor.me', '/']
 export const appOrigins = listed => KNOWN_APPS.filter(([o]) => !Array.isArray(listed) || listed.some(m => m.startsWith(`${o}/`)));
 const listedApps = (() => { try { return chrome.runtime.getManifest().content_scripts.flatMap(c => c.matches); } catch { return null; } })();
 export const APP_ORIGINS = appOrigins(listedApps);
-export const PAGE_OPS = new Set(['ping', 'ask', 'handoff', 'unstage', 'sync', 'forget', 'inbox', 'events', 'signin']);
+export const PAGE_OPS = new Set(['ping', 'ask', 'handoff', 'unstage', 'sync', 'forget', 'inbox', 'events', 'signinPage']);
 // Job sites the side panel may fill, as optional host permissions the user grants in Chrome's prompt (manifest.json).
 export const ATS = ['https://boards.greenhouse.io/*', 'https://job-boards.greenhouse.io/*', 'https://jobs.lever.co/*', 'https://jobs.ashbyhq.com/*'];
 export const MAX_PDF = 2 * 1024 * 1024;
@@ -51,7 +51,10 @@ async function cachedStatus(force) {
 
 // ---- Sign in to a model tool from Proxa (C16b) ----
 // One sign-in at a time, on a native messaging port: the connector keeps the tool's own sign-in running while the port
-// is open (an open port also keeps this service worker alive), and closing the port stops it.
+// is open (an open port also keeps this service worker alive), and closing the port stops it. The link and the code go
+// only to the extension's own sign-in tab (op signin); a web page may only open that tab, read how the sign-in ended
+// and cancel it (op signinPage), so no script on a page can finish a sign-in on its own account (security review,
+// 2026-12-20).
 const SIGNIN_ACTIONS = ['start', 'state', 'code', 'cancel'];
 export function cleanSignin(r) {
   const action = r?.action;
@@ -66,7 +69,16 @@ export function cleanSignin(r) {
   if (!code) throw new Error('That does not look like a sign-in code.');
   return { action, provider: r.provider, code };
 }
-let signin = null, portId = 0;
+const PAGE_ACTIONS = ['open', 'state', 'cancel'];
+export function cleanSigninPage(r) {
+  if (!PAGE_ACTIONS.includes(r?.action)) throw new Error('Unknown action');
+  return r.action === 'state' ? { action: 'state' } : { action: r.action, provider: cleanSignin({ action: 'start', provider: r.provider }).provider };
+}
+export const pageView = v => (v.state === 'idle' ? { state: 'idle' } : { provider: v.provider, state: v.state, error: v.error });
+let signin = null, portId = 0, signTab = null, appTab = null;
+const closeSignTab = () => { if (signTab != null) chrome.tabs.remove(signTab).catch(() => {}); signTab = null; };
+// Closing the sign-in tab cancels the sign-in.
+chrome.tabs.onRemoved.addListener(id => { if (id === signTab) { signTab = null; if (active(signin)) endSignin(signin, 'cancelled'); } });
 const signinView = () => (signin ? { provider: signin.provider, state: signin.state, url: signin.url, code: signin.code, error: signin.error } : { state: 'idle' });
 const active = s => !!s && (s.state === 'starting' || s.state === 'waiting');
 function endSignin(s, state, error = '') {
@@ -74,6 +86,12 @@ function endSignin(s, state, error = '') {
   Object.assign(s, { state, error: String(error).slice(0, 400) });
   statusCache = null;   // the app sees the new status at once
   try { s.port.disconnect(); } catch { /* closed */ }
+  if (state === 'cancelled') closeSignTab();
+  if (state === 'done') {   // the tab says so for a moment, then closes and the app tab comes back
+    const tab = signTab, app = appTab;
+    signTab = null;
+    setTimeout(() => { if (tab != null) chrome.tabs.remove(tab).catch(() => {}); if (app != null) chrome.tabs.update(app, { active: true }).catch(() => {}); }, 1500);
+  }
 }
 async function startSignin(provider) {
   if (active(signin)) endSignin(signin, 'cancelled');
@@ -101,6 +119,17 @@ async function startSignin(provider) {
     if (signin === s && s.state === 'starting') Object.assign(s, { state: 'waiting', url, code, sendCode: c => call('signinCode', { provider, code: c }) });
   } catch (e) { endSignin(s, 'failed', /Unknown op/.test(e.message) ? OUT_OF_DATE : e.message); }
   return signinView();
+}
+async function signinPageOp(payload, sender) {
+  const r = cleanSigninPage(payload);
+  if (r.action === 'open') {
+    const started = startSignin(r.provider);   // takes the place of any sign-in still running, and closes its tab
+    appTab = sender?.tab?.id ?? null;
+    const tab = await chrome.tabs.create({ url: chrome.runtime.getURL(`signin.html?p=${r.provider}`), ...(sender?.tab ? { index: sender.tab.index + 1 } : {}) });
+    signTab = tab.id;
+    started.catch(() => {});
+  } else if (r.action === 'cancel' && active(signin) && signin.provider === r.provider) endSignin(signin, 'cancelled');
+  return pageView(signinView());
 }
 async function signinOp(payload) {
   const r = cleanSignin(payload);
@@ -280,8 +309,9 @@ const ops = {
   forget,
   inbox,
   events,
+  signinPage: signinPageOp,
+  // The extension's own pages only (the side panel, the sign-in tab):
   signin: signinOp,
-  // Side panel only:
   stageJob,
   logEvent,
   status: () => cachedStatus(true),

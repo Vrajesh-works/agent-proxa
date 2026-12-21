@@ -198,23 +198,30 @@ installed it: any argument it does not know now prints its version and usage and
 
 ## C16: Sign in to a model from Proxa
 
-Run by Claude on 2026-12-20 with `signin-e2e.mjs` (log: `../46-e2e-c16-signin.txt`): the real app, the real unpacked
-extension and this repo's connector in Chromium, with stand-ins for Claude Code and Codex CLI that print what the real
-tools print and finish when the script approves them (the step a person takes on Anthropic's or OpenAI's page). The
-connector was also run against the real tools in throwaway config folders (log: `../47-signin-real-tools.txt`), and the
-installer and models runs were repeated on connector 0.7.0 (`../48-e2e-c16-connector-0.7.txt`).
+Run by Claude on 2026-12-20 with `signin-e2e.mjs` (log: `../51-e2e-c16-signin-review.txt`; the first version's run is
+`../46-e2e-c16-signin.txt`): the real app, the real unpacked extension and this repo's connector in Chromium, with
+stand-ins for Claude Code and Codex CLI that print what the real tools print and finish when the script approves them
+(the step a person takes on Anthropic's or OpenAI's page). The connector was also run against the real tools in
+throwaway config folders (log: `../47-signin-real-tools.txt`), and the installer run was repeated on connector 0.7.1
+(`../52-e2e-connector-0.7.1.txt`).
+
+A security review of the first version found that the web page received the link and the code and could pass a code
+back, so any script on a trusted app page could sign the user's tool in to its own account. In this version only the
+extension's own sign-in tab sees them; the run checks that the app page holds neither, that a page asking for them or
+passing a code is refused, and that a tool already signed in cannot be signed in again.
 
 | File | What it shows |
 |---|---|
-| e2e-82-signin-chatgpt.png | C16c: connecting ChatGPT starts its sign-in: OpenAI's page, the one-time code with Copy, waiting, Cancel; Claude's card offers Sign in with Claude |
-| e2e-83-signin-chatgpt-mobile.png | C16c: the same steps on a phone |
-| e2e-84-signin-claude.png | C16c: Claude: Anthropic's page and a field for a code if the page shows one; ChatGPT already Ready |
-| e2e-85-signin-failed.png | C16c: a wrong code: Claude's own reason, and Try again |
+| e2e-82-signin-chatgpt.png | C16b: the Proxa sign-in tab for ChatGPT: OpenAI's page, the one-time code (copied), waiting, Cancel |
+| e2e-83-signin-chatgpt-mobile.png | C16b: the same tab on a phone |
+| e2e-84-signin-claude.png | C16b: the tab for Claude: Anthropic's page and a field for a code if the page shows one |
+| e2e-85-signin-failed.png | C16b: a wrong code: Claude's own reason, and Try again |
 | e2e-86-signin-both-ready.png | C16c: both signed in, nothing left to sign in to |
+| e2e-87-signin-app-waiting.png | C16c: the app card while the tab is open: no link, no code, Cancel |
 
-Defects found while taking these, and fixed before the commit that added them: the failure banner showed the tool's
-whole transcript (the browser line, the link, "Paste code here if prompted") instead of only why it failed; on a phone
-Copy wrapped under the code; the side panel hid Sign in until the app had synced a master; a relayed Claude link
-handed over unquoted would have been cut at its first "&" and still passed the site check (the connector now takes only
-a whole authorize link, with redirect_uri and state, and otherwise the link Claude prints).
-
+Defects found while taking these, and fixed before the commits that added them: the failure message showed the tool's
+whole transcript instead of only why it failed; on a phone Copy wrapped under the code; the side panel hid Sign in until
+the app had synced a master; a relayed Claude link handed over unquoted would have been cut at its first "&" and still
+passed the site check (the connector now takes only a whole authorize link); after a failed sign-in the app card stopped
+following the tab (Try again or closing it there left the card on Try again); the tab's failed and stopped titles lost
+their colour to the box's paragraph style.

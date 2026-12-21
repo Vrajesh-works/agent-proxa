@@ -349,26 +349,13 @@ table.tbl{width:100%;border-collapse:separate;border-spacing:0}
 .md-lim .i{width:15px;height:15px;flex:none;margin-top:2px;color:var(--text-3)}
 .md-act{margin-top:14px;gap:8px}
 .md-pick,.md-setup{margin-bottom:16px}
-/* C16c: signing in to a model tool from its card */
+/* C16c: a model tool's sign-in, from its card; the steps themselves are in the extension's sign-in tab */
 .sg-start{margin-top:14px}
 .sg-err{margin:14px 0 0}
-.md-sign{margin-top:14px;padding:14px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
-.sg-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px}
-.sg-steps li{display:flex;gap:12px;align-items:flex-start}
-.sg-steps .n{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;flex:none;font-size:12px;font-weight:700;border:1.5px solid var(--border-strong);color:var(--text-2);font-variant-numeric:tabular-nums}
-.sg-steps li>div{display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-width:0;flex:1}
-.sg-steps b{font-size:13.5px;line-height:24px}
-.sg-steps .s{font-size:12px;color:var(--text-3)}
-.sg-steps .btn .i{width:14px;height:14px}
-.sg-code{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.sg-code code{font:600 20px/1 var(--mono);letter-spacing:.08em;padding:10px 14px;border-radius:10px;background:var(--subtle);border:1px solid var(--border);color:var(--text);user-select:all}
-.sg-paste{display:flex;gap:8px;width:100%}
-.sg-paste input{flex:1;min-width:0;font:13px var(--mono)}
-.sg-wait{display:flex;align-items:center;gap:8px;margin:14px 0 0;padding-top:12px;border-top:1px solid var(--border);font-size:12.5px;color:var(--text-2)}
+.md-sign{margin-top:14px;padding:12px 14px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
+.sg-wait{display:flex;align-items:center;gap:8px;margin:0;font-size:12.5px;color:var(--text-2)}
 .sg-wait .spin{width:12px;height:12px;color:var(--text-3)}
 .sg-wait .linkish{margin-left:auto;font-size:12.5px}
-.md-sign>.sg-wait:first-child{margin:0;padding:0;border:0}
-@media (max-width:520px){.sg-code code{font-size:17px;padding:9px 12px;letter-spacing:.06em}.md-sign{padding:12px}}
 .md-opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
 .md-opt{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:14px;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text);font:inherit;text-align:left;cursor:pointer;transition:border-color .15s,background .15s}
 .md-opt:hover:not(:disabled){border-color:var(--border-strong);background:var(--hover)}

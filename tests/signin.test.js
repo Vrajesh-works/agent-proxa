@@ -74,8 +74,19 @@ test('C16a fixed arguments for each tool; Gemini refused; the terminal login op 
   assert.equal(typeof host.ops.signin, 'function');
 });
 
-test('C16b the extension takes only known actions and providers from the page', () => {
-  assert.ok(bg.PAGE_OPS.has('signin'));
+test('C16b a web page may only open the sign-in tab, read how it ended and cancel; never see the link or code', () => {
+  assert.ok(bg.PAGE_OPS.has('signinPage') && !bg.PAGE_OPS.has('signin'), 'the full sign-in op is for extension pages only');
+  assert.deepEqual(bg.cleanSigninPage({ action: 'open', provider: 'codex', url: 'x' }), { action: 'open', provider: 'codex' });
+  assert.deepEqual(bg.cleanSigninPage({ action: 'cancel', provider: 'claude' }), { action: 'cancel', provider: 'claude' });
+  assert.deepEqual(bg.cleanSigninPage({ action: 'state' }), { action: 'state' });
+  for (const action of ['start', 'code']) assert.throws(() => bg.cleanSigninPage({ action, provider: 'claude', code: 'abc' }), /Unknown action/, action);
+  assert.throws(() => bg.cleanSigninPage({ action: 'open', provider: 'gemini' }), /not supported/);
+  const full = { provider: 'codex', state: 'waiting', url: 'https://auth.openai.com/codex/device', code: 'ABCD-E1F2G', error: '' };
+  assert.deepEqual(bg.pageView(full), { provider: 'codex', state: 'waiting', error: '' });
+  assert.deepEqual(bg.pageView({ state: 'idle' }), { state: 'idle' });
+});
+
+test('C16b the extension\'s own sign-in tab takes only known actions and providers', () => {
   assert.deepEqual(bg.cleanSignin({ action: 'start', provider: 'codex', extra: 'x' }), { action: 'start', provider: 'codex' });
   assert.deepEqual(bg.cleanSignin({ action: 'code', provider: 'claude', code: ' abc#d ' }), { action: 'code', provider: 'claude', code: 'abc#d' });
   assert.deepEqual(bg.cleanSignin({ action: 'state' }), { action: 'state' });
@@ -101,7 +112,11 @@ const tool = (name, js) => {
   return bin;
 };
 const COMMON = `const fs = require('fs'), path = require('path'); const here = ${JSON.stringify(DIR)};
-fs.writeFileSync(path.join(here, process.argv[1].endsWith('codex.js') ? 'codex.pid' : 'claude.pid'), String(process.pid));`;
+const me = process.argv[1].endsWith('codex.js') ? 'codex' : 'claude', signedIn = fs.existsSync(path.join(here, me + '-in'));
+const a = process.argv.slice(2).join(' ');
+if (a === 'login status') { console.log(signedIn ? 'Logged in using ChatGPT' : 'Not logged in'); process.exit(signedIn ? 0 : 1); }
+if (a === 'auth status') { console.log(JSON.stringify({ loggedIn: signedIn })); process.exit(0); }
+fs.writeFileSync(path.join(here, me + '.pid'), String(process.pid));`;
 process.env.PROXA_CODEX_PATH = tool('codex', `${COMMON}
 process.stdout.write(${JSON.stringify(CODEX_OUT)});
 const t = setInterval(() => { if (fs.existsSync(path.join(here, 'approved'))) { clearInterval(t); console.log('Successfully logged in'); process.exit(0); } }, 100);`);
@@ -151,6 +166,12 @@ test('C16a a relayed link cut short (handed over unquoted) is not used: the link
     const r = await host.ops.signin({ provider: 'claude' });
     assert.equal(r.url, 'https://claude.ai/oauth/authorize?z-Q_Jq5EyoV_VYK05qIheZ3p8leZ5');
   } finally { rmSync(join(DIR, 'unquoted')); await host.ops.signinCancel({ provider: 'claude' }); }
+});
+
+test('C16a a tool that is already signed in is refused: no page can replace the user\'s account', async () => {
+  writeFileSync(join(DIR, 'codex-in'), '');
+  try { await assert.rejects(host.ops.signin({ provider: 'codex' }), /Codex CLI is already signed in/); }
+  finally { rmSync(join(DIR, 'codex-in')); }
 });
 
 test('C16a cancel stops the tool and everything it started; a second start replaces the first', async () => {

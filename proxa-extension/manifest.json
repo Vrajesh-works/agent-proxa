@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Proxa",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "description": "Fills job applications with your approved resume, using the model tools on your own computer. You always press Submit.",
   "minimum_chrome_version": "116",
   "icons": {
