@@ -116,7 +116,15 @@ async function fillTab(r) {
     + (fields.length ? `<details><summary>What Proxa filled</summary>${items(fields.map(f => f.label))}</details>` : '')
     + (out.left.length ? `<p class="sub">Left for you</p>${items(out.left)}` : '')
     + (out.widgets.length ? `<p class="sub">Pickers that need your click</p>${items(out.widgets)}` : '')
-    + `<p>${out.required ? `<b>${plural(out.required, 'required field')} still empty.</b> ` : ''}Filled fields are outlined in orange. Check the form, then submit it yourself. On a form with several pages, press Next and click Fill again.</p>`);
+    + `<p>${out.required ? `<b>${plural(out.required, 'required field')} still empty.</b> ` : ''}Filled fields are outlined in orange. Check the form, then submit it yourself. On a form with several pages, press Next and click Fill again.</p>`
+    + '<p class="sub">After you submit</p><div class="row" id="mark-row"><button class="sec" id="mark-applied">I submitted it: mark as applied</button></div>');
+  // C9c: the user's own statement for the tracker; Proxa never infers it from the page.
+  $('mark-applied').onclick = async () => {
+    try {
+      await send('markApplied', { jobId: rec.jobId });
+      $('mark-row').innerHTML = `<span class="ok">Marked as applied.</span>&nbsp;Proxa's tracker moves ${esc(rec.title)} to Applied the next time the app is open.`;
+    } catch (e) { $('mark-row').innerHTML = `<span class="bad">${esc(e.message)}</span>`; }
+  };
 }
 
 // ---- Draft answers (C7c): Claude drafts from the master, the profile and the job only; each draft is checked. ----

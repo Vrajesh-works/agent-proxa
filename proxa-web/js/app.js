@@ -12,6 +12,7 @@ import { DEMO_MASTER, DEMO_RESUME_TEXT } from './demo.js';
 import { DEFAULTS as FIND, searchBoards, greenhouseDetail } from './finder.js';
 import { runLoop, tailorOne, budgetOf, parseTailored } from './core/agent.js';
 import { fit } from './core/match.js';
+import { STAGES, stageOf, moveTo, setNotes, board, summary, toCsv, applyMarks, localDay } from './core/tracker.js';
 import { guard } from './core/policy.js';
 import { normalizeMaster, masterPrompt } from './core/master.js';
 import { checkMasterSource } from './core/trace.js';
@@ -72,6 +73,15 @@ async function syncExt() {
   const m = await getMaster();
   if (!m) return forgetExt();
   await bridge.call('sync', { master: m, criteria: await getCriteria(), bannedWords: (await db.getSettings()).bannedWords }, 5000).catch(() => {});
+}
+// C9c: "I submitted it" marks the user made in the side panel move those approved jobs to Applied.
+async function takeMarks() {
+  if (!conn.extension) return 0;
+  const marks = await bridge.call('applied', {}, 5000).catch(() => []);
+  const changed = applyMarks(await db.jobsAll(), marks);
+  for (const j of changed) await db.jobPut(j);
+  if (changed.length) toast(`${changed.length === 1 ? `${changed[0].title} at ${changed[0].company} is` : `${changed.length} jobs are`} now Applied, from the extension`);
+  return changed.length;
 }
 const signOut = async () => { await forgetExt(); auth.signOut(); toast('Signed out'); showAuth(); };
 
@@ -193,7 +203,7 @@ async function jobPage(id) {
   <a class="crumb" href="#/jobs">${icon('left')}Jobs</a>
   <div class="head"><div class="flex" style="gap:14px">${logoSq(job.company)}<div><h1>${esc(job.title)}</h1><p class="lead">${esc(job.company)}${job.location ? ' · ' + esc(job.location) : ''}${link ? ` · <a href="${esc(link)}" target="_blank" rel="noopener noreferrer">View posting ${icon('external')}</a>` : ''}</p></div></div></div>
   ${!master ? `<div class="banner warn">${icon('alert')}<div class="grow">You have no confirmed master resume, so this resume cannot be shown or approved.</div><a class="btn sm" href="#/master">Master resume</a></div>` : ''}
-  <div class="detail"><div style="display:flex;flex-direction:column;gap:16px">${decisionCard()}${checkCard()}</div>
+  <div class="detail"><div style="display:flex;flex-direction:column;gap:16px">${decisionCard()}${trackCard(job)}${checkCard()}</div>
   <div><div class="tabs" role="tablist">${html ? '<button data-t="resume">Resume</button><button data-t="src">Where each line came from</button>' : ''}<button data-t="jd">Job posting</button>${job.raw ? '<button data-t="raw">Model output</button>' : ''}</div><div id="tabbody"></div></div></div></div>`;
   const renderTab = () => {
     $$('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === tab));
@@ -222,6 +232,7 @@ async function jobPage(id) {
       jobPage(id);
     } catch (e) { toast(e.message, 'err'); }
   };
+  bindTrack(job, () => jobPage(id));
   $('#d-tailor') && ($('#d-tailor').onclick = async () => {
     const b = $('#d-tailor'); b.disabled = true; b.innerHTML = '<span class="spin"></span>Tailoring';
     try { const st = await tailorPageJob(id); toast(st === 'ready' ? 'Ready for your review' : 'The resume still fails the truthfulness check'); }
@@ -253,6 +264,60 @@ async function jobPage(id) {
       toast(rec.formUrl ? 'Sent to the Proxa extension. On the form, open the side panel and click Fill.' : 'Sent to the Proxa extension. Open the application form, then click Fill in the side panel.');
     } catch (e) { e.reason ? invalid(e.reason) : toast(e.message, 'err'); }
   });
+}
+
+/* ---------------- application tracker (C9) ---------------- */
+// Where each approved job stands. The user moves a job when something happens; Proxa never applies or contacts anyone.
+const STAGE_LABEL = { approved: 'Approved', applied: 'Applied', interviewing: 'Interviewing', offer: 'Offer', rejected: 'Rejected', withdrawn: 'Withdrawn' };
+const STAGE_CHIP = { approved: 'c-queued', applied: 'c-approved', interviewing: 'c-ready', offer: 'c-offer', rejected: 'c-rejected', withdrawn: 'c-queued' };
+const daysAgo = d => (d === 0 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`);
+const stageSelect = (job, id) => `<select class="tk-move" id="${id}" data-job="${esc(job.id)}" aria-label="Stage of ${esc(job.title)} at ${esc(job.company)}">${STAGES.map(s => `<option value="${s}" ${stageOf(job) === s ? 'selected' : ''}>${STAGE_LABEL[s]}</option>`).join('')}</select>`;
+async function moveJob(id, stage) {
+  const job = await db.jobGet(id);
+  const track = moveTo(job, stage);
+  if (track === job.track) return false;
+  await db.jobPut({ ...job, track });
+  toast(`${job.title} at ${job.company}: ${STAGE_LABEL[stage]}`);
+  return true;
+}
+function trackCard(job) {
+  const stage = stageOf(job);
+  if (!stage) return '';
+  const hist = job.track?.history || [];
+  return `<div class="card"><div class="card-h"><h3>Tracker</h3><span class="chip ${STAGE_CHIP[stage]}">${STAGE_LABEL[stage]}</span></div><div class="card-b">
+    <label class="f" for="tk-stage">Where it stands</label>${stageSelect(job, 'tk-stage')}
+    ${hist.length ? `<ol class="tk-hist">${[...hist].reverse().map(h => `<li><b>${esc(STAGE_LABEL[h.stage] || h.stage)}</b><span>${esc(when(h.at))}</span></li>`).join('')}</ol>` : '<p class="hint">Not applied yet. After you submit the form yourself, set it to Applied here, or click "I submitted it" in the Proxa side panel.</p>'}
+    <label class="f" for="tk-notes">Notes</label><textarea id="tk-notes" rows="3" maxlength="2000" placeholder="Recruiter, interview dates, what to follow up">${esc(job.track?.notes || '')}</textarea>
+    <div class="hint">Saved in this browser only. Proxa never contacts the company.</div></div></div>`;
+}
+function bindTrack(job, redraw) {
+  const sel = $('#tk-stage'), notes = $('#tk-notes');
+  if (sel) sel.onchange = async () => { try { if (await moveJob(job.id, sel.value)) redraw(); } catch (e) { toast(e.message, 'err'); } };
+  if (notes) notes.onchange = async () => { const fresh = await db.jobGet(job.id); await db.jobPut({ ...fresh, track: setNotes(fresh, notes.value) }); toast('Notes saved'); };
+}
+async function tracker() {
+  const all = await db.jobsAll(), cols = board(all), sum = summary(all), follow = cols.flatMap(c => c.cards).filter(c => c.followUp).length;
+  const tracked = cols.reduce((n, c) => n + c.cards.length, 0);
+  const card = c => `<article class="tk-card${c.followUp ? ' due' : ''}">
+      <a class="tk-title" href="#/job/${encodeURIComponent(c.job.id)}">${esc(c.job.title)}</a>
+      <span class="tk-co">${esc(c.job.company)}${c.job.location ? ` · ${esc(c.job.location.split(/[;]/)[0])}` : ''}</span>
+      <span class="tk-when">${esc(STAGE_LABEL[c.stage])} ${esc(daysAgo(c.days))}${c.followUp ? ' <span class="chip c-ready">Follow up</span>' : ''}</span>
+      ${c.job.track?.notes ? `<p class="tk-note">${esc(c.job.track.notes)}</p>` : ''}
+      ${stageSelect(c.job, `mv-${encodeURIComponent(c.job.id)}`)}</article>`;
+  view.innerHTML = `<div class="fade"><div class="head"><div><h1>Tracker</h1><p class="lead">Every job whose resume you approved, and where it stands. Proxa never applies: move a job when something happens.</p></div>
+    <button class="btn" id="tk-csv" ${tracked ? '' : 'disabled'}>${icon('download')}Download CSV</button></div>
+  <div class="stats">${[['Applied this week', sum.appliedThisWeek, 'calendar', 'info'], ['Interviewing', sum.interviewing, 'users', 'wait'], ['Offers', sum.offer, 'award', 'good'], ['To follow up', follow, 'clock', 'bad']]
+    .map(([k, v, i, c]) => `<div class="card stat"><div class="k"><span class="ib" style="background:var(--${c}-bg);color:var(--${c})">${icon(i)}</span>${k}</div><div class="v">${v}</div></div>`).join('')}</div>
+  ${tracked ? `<div class="tk-board">${cols.map(c => `<section class="tk-col" aria-labelledby="col-${c.key}"><h2 id="col-${c.key}">${esc(c.title)}<span>${c.cards.length}</span></h2>${c.cards.map(card).join('') || '<p class="tk-empty">None</p>'}</section>`).join('')}</div>`
+    : `<div class="card">${empty('board', 'Nothing to track yet', 'Approve a resume on a job page. It appears here, ready for you to apply.', `<a class="btn pri" href="#/jobs">${icon('briefcase')}Jobs</a>`)}</div>`}
+  <p class="hint" style="margin-top:14px">An applied job with no news for 14 days is marked Follow up. That is a note for you; Proxa sends nothing.</p></div>`;
+  $$('.tk-board .tk-move').forEach(sel => sel.onchange = async () => { try { if (await moveJob(sel.dataset.job, sel.value)) tracker(); } catch (e) { toast(e.message, 'err'); } });
+  $('#tk-csv').onclick = () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([toCsv(all)], { type: 'text/csv' }));
+    a.download = `proxa-applications-${localDay(Date.now())}.csv`;
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  };
 }
 
 /* ---------------- a job sent from the extension (C8d) ---------------- */
@@ -663,7 +728,7 @@ async function enterApp() {
   // Draw first: finding out that no extension is installed takes up to a second.
   conn = { ...conn, replay: (await db.getSettings()).provider === 'replay' }; conn.ready ||= conn.replay;
   renderMe(); counts(); route();
-  refreshConn().then(() => { renderTop(); syncExt(); if (/^#\/home|^#?$/.test(location.hash)) home(); }).catch(() => {});
+  refreshConn().then(async () => { renderTop(); syncExt(); const moved = await takeMarks(); if (/^#\/home|^#?$/.test(location.hash) || (moved && /^#\/tracker/.test(location.hash))) route(); }).catch(() => {});
 }
 async function route() {
   const u = auth.current(); if (!u) return showAuth();
@@ -673,7 +738,7 @@ async function route() {
   $$('.nav[data-n]').forEach(a => a.classList.toggle('on', a.dataset.n === (page === 'job' ? 'jobs' : page || 'home')));
   window.scrollTo(0, 0);
   if (page === 'job') return jobPage(decodeURIComponent(arg || ''));
-  ({ home, jobs, run: runPage, master, profile, settings, inbox }[page] || home)();
+  ({ home, jobs, run: runPage, master, profile, settings, inbox, tracker }[page] || home)();
 }
 window.addEventListener('hashchange', route);
 // Test hook: #/...?demo=1 signs in as the demo user.

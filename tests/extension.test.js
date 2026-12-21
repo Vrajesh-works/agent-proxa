@@ -42,7 +42,7 @@ test('C7b the extension has standing access only to the Claude API; job sites on
   assert.deepEqual(m.optional_host_permissions, ['https://*/*']);
   assert.deepEqual(ATS, ['https://boards.greenhouse.io/*', 'https://job-boards.greenhouse.io/*', 'https://jobs.lever.co/*', 'https://jobs.ashbyhq.com/*'], 'the hosts whose formUrl the extension trusts (C6b)');
   assert.deepEqual(m.content_scripts.flatMap(c => c.matches), ['http://localhost:8080/*', 'https://proxafor.me/*']);
-  assert.deepEqual([...PAGE_OPS].sort(), ['claude', 'forget', 'handoff', 'inbox', 'ping', 'sync', 'unstage'], 'C8e');
+  assert.deepEqual([...PAGE_OPS].sort(), ['applied', 'claude', 'forget', 'handoff', 'inbox', 'ping', 'sync', 'unstage'], 'C8e, C9e');
   const bridgeOps = readFileSync(new URL('../proxa-extension/bridge.js', import.meta.url), 'utf8').match(/OPS = new Set\(\[([^\]]*)\]/)[1];
   assert.deepEqual(bridgeOps.match(/'(\w+)'/g).map(s => s.slice(1, -1)).sort(), [...PAGE_OPS].sort());
 });

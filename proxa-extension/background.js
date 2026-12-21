@@ -1,12 +1,12 @@
 // Proxa service worker: Claude calls (your Claude Code through the Proxa Connector, or an API key), holding the
 // approved handoffs the side panel fills forms from (C6c, C7), and the synced master and pending job of the job page
-// panel (C8). It reads no pages and never submits, applies or sends.
+// panel (C8), and the applied marks the user makes for the tracker (C9). It reads no pages and never submits, applies or sends.
 const get = async k => (await chrome.storage.local.get(k))[k];
 
 // Only the Proxa web app may call the page ops, and only these (security review S1, 2026-12-20).
 // localhost:8080 stays on purpose: the README's local run and the stranger run use it (unpacked extension, not a store build).
 export const APP_ORIGINS = [['http://localhost:8080', '/'], ['https://proxafor.me', '/']];
-export const PAGE_OPS = new Set(['ping', 'claude', 'handoff', 'unstage', 'sync', 'forget', 'inbox']);
+export const PAGE_OPS = new Set(['ping', 'claude', 'handoff', 'unstage', 'sync', 'forget', 'inbox', 'applied']);
 // Job sites the side panel may fill, as optional host permissions the user grants in Chrome's prompt (manifest.json).
 export const ATS = ['https://boards.greenhouse.io/*', 'https://job-boards.greenhouse.io/*', 'https://jobs.lever.co/*', 'https://jobs.ashbyhq.com/*'];
 export const MAX_PDF = 2 * 1024 * 1024;
@@ -170,7 +170,7 @@ async function sync(p, sender) {
   await chrome.storage.local.set({ synced: s });
   return true;
 }
-async function forget() { await chrome.storage.local.remove(['synced', 'inbox']); return true; }
+async function forget() { await chrome.storage.local.remove(['synced', 'inbox', 'marks']); return true; }
 async function inbox() {
   const j = await get('inbox');
   await chrome.storage.local.remove('inbox');
@@ -185,6 +185,20 @@ async function stageJob({ job }) {
   return { app: s.app };
 }
 
+// ---- Applied marks (C9c) ----
+// The user's own statement, made in the side panel after Fill: "I submitted it". Never inferred from a page. Kept until
+// the app takes them (page op applied): the latest per job, at most 100, none older than 30 days.
+export const APPLIED_MS = 30 * DAY, MAX_MARKS = 100;
+export const takeMarks = (marks, now = Date.now()) => (Array.isArray(marks) ? marks : [])
+  .filter(m => typeof m?.jobId === 'string' && m.jobId && Number.isFinite(m.at) && now - m.at <= APPLIED_MS).map(m => ({ jobId: m.jobId.slice(0, 200), at: m.at }));
+export function addMark(marks, jobId, now = Date.now()) {
+  if (typeof jobId !== 'string' || !jobId) throw new Error('no job');
+  const id = jobId.slice(0, 200);
+  return [...takeMarks(marks, now).filter(m => m.jobId !== id), { jobId: id, at: now }].slice(-MAX_MARKS);
+}
+async function markApplied({ jobId }) { await chrome.storage.local.set({ marks: addMark(await get('marks'), jobId) }); return true; }
+async function applied() { const m = takeMarks(await get('marks')); await chrome.storage.local.remove('marks'); return m; }
+
 const ops = {
   ping: async () => { const s = await cachedStatus(); return { version: chrome.runtime.getManifest().version, ready: s.ready, provider: s.provider, account: s.claudeCode.email || '', plan: s.claudeCode.plan || '' }; },
   claude,
@@ -193,8 +207,10 @@ const ops = {
   sync,
   forget,
   inbox,
+  applied,
   // Side panel only:
   stageJob,
+  markApplied,
   status: () => cachedStatus(true),
   setProvider: async ({ provider, model }) => { if (!['claude-code', 'api-key'].includes(provider)) throw new Error('Unknown provider'); await chrome.storage.local.set({ provider, ...(model ? { ccModel: model } : {}) }); return cachedStatus(true); },
   claudeLogin: () => native('login'),

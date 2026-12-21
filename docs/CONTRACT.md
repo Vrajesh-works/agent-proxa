@@ -145,3 +145,28 @@ approves, the user applies.
 - **C8c. The master in the extension:** to score without the app open, the app sends the confirmed master, the criteria and the banned words to the extension (page op `sync`) when it starts and whenever the master or criteria change. The extension rebuilds them from known fields with caps (as C7c), keeps them in its own storage on this device, and drops them on sign out and Delete all data (page op `forget`). With no master synced, the panel says to confirm one in Proxa.
 - **C8d. One-click tailor:** **Tailor in Proxa** keeps the read job as the one pending job (replacing any earlier one, gone after an hour) and opens the Proxa app that synced, at `#/inbox`. The app takes it (page op `inbox`, which returns and clears it), saves it as a job (`pg:` plus a hash of its address; the same address is the same job), and tailors it with the same prompt, C1 check and single repair as the loop (`tailorOne`, shared with `runLoop`), then opens its job page for the C2 gate. A job the C5 screens drop is saved as skipped, with the reason, and not tailored unless the user asks.
 - **C8e. Unchanged:** `PAGE_OPS` grows to `ping, claude, handoff, unstage, sync, forget, inbox`, and the bridge's list must match (test). The side panel's own ops (`stageJob`, `status`, `setKey` and the rest) are allowed only from the extension's own pages, recognized by the sender address Chrome sets, so the panel also works when opened as a tab; a tab that is not the extension may use only page ops, and only from the app (`allowed`, test). The loop has no new tool, and `apply` and `submit` stay on the never-list.
+
+## C9. Application tracker (draft 2026-12-20, before the code)
+
+Vrajesh asked on 2026-12-20 for the application tracker of a full job assistant (modelled on Jobright): every job he
+has applied to, where it stands, and what to follow up. Proxa still never applies: a job counts as applied only when
+the user says so.
+
+- **C9a. Stages (`core/tracker.js`, pure):** `approved` (derived: the job has an approve decision and no stage yet),
+  `applied`, `interviewing`, `offer`, `rejected`, `withdrawn`. A job's tracking is `job.track = { stage, history: [{ stage, at }], notes }`,
+  kept on the job record in this browser. `moveTo(job, stage, now)` returns a new track and throws on an unknown stage or
+  on a job that was never approved (only resumes the user approved can be tracked). Moving to the stage a job is already in changes nothing.
+  `history` keeps every move in order (capped at 50), and `notes` is plain text capped at 2000 characters.
+- **C9b. Board and follow-ups:** `board(jobs, now)` groups tracked jobs into columns Approved, Applied, Interviewing,
+  Offer and Closed (rejected or withdrawn), newest move first, each with the days since its last move. A job applied
+  14 or more days ago with no later move is flagged **follow up**. `summary(jobs, now)` counts each stage and the
+  applications made in the last 7 days. Nothing here contacts anyone: a follow-up is a note to the user.
+- **C9c. Marking applied from the side panel:** after Fill, the panel offers **I submitted it: mark as applied** for that
+  approval. It is the user's statement, never inferred from the page. The extension keeps the mark
+  (`{ jobId, at }`, at most 100, gone after 30 days) until the app takes it (page op `applied`, which returns and clears
+  them); the app moves each known, approved job to `applied` at the mark's time and ignores the rest.
+- **C9d. In the app:** a **Tracker** page (the board, with a Move to control and notes on each card, and Download CSV of
+  every tracked job; a cell that starts with `=`, `+`, `-` or `@` is prefixed with `'` so a spreadsheet never runs it as a
+  formula), and a Tracker card on each approved job's page. Delete all data removes tracking with the jobs.
+- **C9e. Unchanged:** `PAGE_OPS` grows to `ping, claude, handoff, unstage, sync, forget, inbox, applied`, and the bridge's
+  list must match (test). Marking a stage sends nothing anywhere, and `apply`, `submit`, `send` and `email` stay on the never-list.

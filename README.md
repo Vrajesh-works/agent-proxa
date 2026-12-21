@@ -91,6 +91,14 @@ master and criteria, kept on this device only and dropped when you sign out or d
    single repair as Find and tailor, and opens it for your approval. A job your criteria would skip is saved as skipped;
    click **Tailor this job** on its page if you want it anyway.
 
+## Track your applications
+
+The **Tracker** page shows every job whose resume you approved, in columns: Approved, Applied, Interviewing, Offer and
+Closed. Proxa never applies, so a job moves only when you move it: with the menu on its card, on its job page (which
+also keeps notes and the history of moves), or with **I submitted it: mark as applied** in the side panel after Fill.
+An applied job with no news for 14 days is marked Follow up; that is a note for you, and Proxa sends nothing.
+**Download CSV** exports the list for a spreadsheet.
+
 ## Evaluation and evidence
 
 | Command | What it does |
@@ -105,7 +113,7 @@ master and criteria, kept on this device only and dropped when you sign out or d
 | Path | What |
 |---|---|
 | `proxa-web/` | The product: landing page, app (`app/index.html`, `js/app.js`), core logic (`js/core/`) |
-| `proxa-web/js/core/` | Pure modules shared with the tests: check (`trace.js`), gate (`gate.js`), policy (`policy.js`), loop (`agent.js`), matching (`criteria.js`), skill overlap (`match.js`, `skills.js`), master (`master.js`), renderer (`render.js`), resume PDF (`pdf.js`), autofill handoff (`handoff.js`) |
+| `proxa-web/js/core/` | Pure modules shared with the tests: check (`trace.js`), gate (`gate.js`), policy (`policy.js`), loop (`agent.js`), matching (`criteria.js`), skill overlap (`match.js`, `skills.js`), tracker (`tracker.js`), master (`master.js`), renderer (`render.js`), resume PDF (`pdf.js`), autofill handoff (`handoff.js`) |
 | `proxa-extension/` | Chrome extension: passes Claude requests from the app to the connector, reads a job posting (`job.js`) and fills application forms (`fill.js`) on your click, in the side panel. Keeps byte-for-byte copies of the app's matching modules (`finder.js`, `core/`). No standing access to any site but the Claude API |
 | `proxa-connector/` | Native messaging host: runs your own `claude -p` with tools off |
 | `docs/CONTRACT.md` | The contract, written before the core code |
@@ -117,12 +125,13 @@ master and criteria, kept on this device only and dropped when you sign out or d
 ## Status, 2026-12-20
 
 What ran:
-- the tests, 119 of 119;
+- the tests, 128 of 128;
 - the fixture eval: 26 cases, 21 caught, 5 known gaps missed;
 - a Playwright E2E run of the demo path (`evidence/e2e/`);
 - autofill on a fixture form, and the real extension's handoff in Chromium (`evidence/11-autofill-e2e.txt`);
 - autofill everywhere with the real extension on an invented form (`evidence/15-e2e-c7.txt`);
 - the job page panel with the real extension on an invented posting, through to a resume for approval (`evidence/18-e2e-c8.txt`);
+- the tracker, including a mark from the side panel after Fill (`evidence/21-e2e-c9.txt`);
 - one dev-split live call through the connector.
 
 Not run yet, each recorded in its own file once it runs:

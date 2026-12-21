@@ -74,4 +74,20 @@ Defects found while taking these, and fixed before the commit that added them:
 - Job descriptions lost their list bullets, then showed a blank line between bullets; list items are now "- " lines.
 - The skipped job's screenshot caught the page mid fade-in; the script now waits for it.
 
+Application tracker (C9), run by Claude on 2026-12-20 with `tracker-e2e.mjs` (log: `../21-e2e-c9.txt`). The demo account with seeded
+jobs at fictional companies (Northwind Labs, Contoso Data, Fabrikam, Litware, Tailspin Toys), then a real approval of the invented Acme job,
+Fill on `c7-form.html` and "I submitted it" in the side panel. Same shims as the C7 run.
+
+| File | What it shows |
+|---|---|
+| e2e-40-tracker.png, e2e-42-tracker-dark.png | C9: the board (light; dark after moving Northwind to Applied): stats, five columns, Follow up on the job applied 18 days ago |
+| e2e-41-tracker-mobile.png | C9: the tracker on a phone; the columns scroll sideways, and the tab bar uses short labels |
+| e2e-43-job-tracker-card.png | C9: a job page's Tracker card: stage, the history of moves and notes |
+| e2e-44-sidepanel-mark-applied.png | C9c: the side panel's Fill report with "Marked as applied" |
+
+Defects found while taking these, and fixed before the commit that added them:
+- CSV dates were UTC, so a move on a US evening was dated the next day; they are now the user's local day.
+- The stage menus on the cards clipped their text, and the five columns did not fit a 1360 px window.
+- With seven items, the phone tab bar wrapped "Find and tailor"; the tab bar now shows Tailor and Master.
+
 Seen and not fixed (recorded for the evaluation): "Remote - Estonia" passed the US-only screen, the same gap as "Belgrade, Serbia" in the eval snapshot.

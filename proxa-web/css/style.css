@@ -218,6 +218,25 @@ table.tbl{width:100%;border-collapse:separate;border-spacing:0}
 .acct b{display:block;font-size:13.5px}.acct span{font-size:12px;color:var(--text-3)}
 
 /* ---------- Responsive ---------- */
+/* Application tracker (C9): one column per stage, scrolling sideways when the screen is narrow. */
+.tk-board{display:grid;grid-template-columns:repeat(5,minmax(180px,1fr));gap:14px;overflow-x:auto;padding-bottom:6px;align-items:start}
+.tk-col{background:var(--subtle);border-radius:16px;padding:12px;min-width:0}
+.tk-col h2{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:600;margin:2px 4px 10px;color:var(--text-2)}
+.tk-col h2 span{font-weight:600;font-size:12px;color:var(--text-3);font-variant-numeric:tabular-nums}
+.tk-card{display:flex;flex-direction:column;gap:3px;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px;box-shadow:var(--shadow)}
+.tk-card + .tk-card{margin-top:10px}
+.tk-card.due{border-color:var(--wait)}
+.tk-title{font-size:13.5px;font-weight:600;color:var(--text);line-height:1.3}
+.tk-co,.tk-when{font-size:12.5px;color:var(--text-3)}
+.tk-when{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.tk-note{margin:4px 0 0;font-size:12.5px;color:var(--text-2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tk-card .tk-move{margin-top:8px;height:34px;padding:0 10px;font-size:12.5px;line-height:1.2}
+.tk-empty{font-size:12.5px;color:var(--text-3);margin:2px 4px 4px}
+.tk-hist{list-style:none;margin:12px 0 0;padding:0;border-left:2px solid var(--border)}
+.tk-hist li{display:flex;justify-content:space-between;gap:10px;padding:3px 0 3px 12px;font-size:12.5px;color:var(--text-3)}
+.tk-hist li b{color:var(--text);font-weight:600}
+/* Nav labels: a short form in the phone tab bar, where seven items share the width. */
+.nav .sh{display:none}
 @media(max-width:1060px){.stats{grid-template-columns:repeat(2,1fr)}.grid-2,.detail{grid-template-columns:minmax(0,1fr)}}
 .mtop,.auth-card .m-brand{display:none}
 @media(max-width:900px){.auth{grid-template-columns:1fr}.auth-art{display:none}.auth-card .m-brand{display:block;width:max-content;margin-bottom:36px;padding:0}.auth-card .m-brand .lockup{height:28px;width:auto}}
@@ -225,7 +244,8 @@ table.tbl{width:100%;border-collapse:separate;border-spacing:0}
   .app{grid-template-columns:minmax(0,1fr)}
   .side{position:fixed;top:auto;bottom:0;left:0;right:0;height:auto;z-index:40;flex-direction:row;justify-content:space-around;gap:0;padding:6px 4px calc(6px + env(safe-area-inset-bottom));border-right:0;border-top:1px solid var(--border);background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(12px)}
   .side .brand,.side .grp,.side-foot{display:none}
-  .nav{flex-direction:column;gap:3px;padding:7px 6px;font-size:11px;flex:1;align-items:center;text-align:center}
+  .nav{flex-direction:column;gap:3px;padding:7px 2px;font-size:11px;flex:1;align-items:center;text-align:center;min-width:0;white-space:nowrap}
+  .nav .lg{display:none}.nav .sh{display:inline}
   .nav.on{background:transparent;box-shadow:none}
   .nav.on::after{right:auto;left:50%;top:auto;bottom:-2px;margin:0 0 0 -3px;width:6px;height:6px}
   .nav .cnt,.nav.on .cnt{position:absolute;top:0;right:calc(50% - 24px);margin:0;height:16px;min-width:16px;font-size:10px;padding:0 4px}
