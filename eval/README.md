@@ -22,6 +22,8 @@
 
 - 2026-12-20, Claude (Opus 5.5) ran `npm run eval`: 26 cases, 21 caught, 5 missed as known gaps (F11 meaning change,
   F12 number rebound, F13 lowercase tool, F17 Estonia, F18 "Sr"), 0 other misses. Output: `../evidence/08-eval-fixture.txt`.
+- 2026-12-20, after C14 widened the US-only location screen, Claude ran `npm run eval` again: 26 cases, 22 caught, 4
+  missed as known gaps (F11, F12, F13, F18); F17 Estonia is now caught. Output: `../evidence/37-eval-fixture-after-c14.txt`.
 - 2026-12-20, Claude ran one **dev** job live (`--split dev --limit 1`) only to check the connector path works:
   `../evidence/raw/dev-2026-12-20T09-33-46/`. It passed C1 on the first draft. Not part of any reported result.
 - 2026-12-20, **held-out run**, started by Claude at the user's request; the model calls ran on the user's Claude Code

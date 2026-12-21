@@ -90,9 +90,9 @@ Defects found while taking these, and fixed before the commit that added them:
 - The stage menus on the cards clipped their text, and the five columns did not fit a 1360 px window.
 - With seven items, the phone tab bar wrapped "Find and tailor"; the tab bar now shows Tailor and Master.
 
-Seen and not fixed (recorded for the evaluation): "Remote - Estonia" passed the US-only screen, the same gap as "Belgrade, Serbia" in the eval snapshot.
+Seen and not fixed (recorded for the evaluation): "Remote - Estonia" passed the US-only screen, the same gap as "Belgrade, Serbia" in the eval snapshot. Fixed later in C14 (eval case F17 now caught).
 
-Agent feed (C10), run by Claude on 2026-12-20 with `feed-e2e.mjs` (log: `../24-e2e-c10.txt`). The demo account; the Lever and Ashby
+Agent feed (C10), run by Claude on 2026-12-20 with `feed-e2e.mjs` (log: `../24-e2e-c10.txt`; the script was removed in C14, when the Feed page it drove had been replaced by Jobs in C12; `jobs-e2e.mjs` covers the page now). The demo account; the Lever and Ashby
 answers for two fictional companies (Acme Labs, Globex) are invented in the script and served by Chromium's request routing, so no
 real board is read. One senior title and one clearance posting are in the answers and must not appear.
 
@@ -156,3 +156,23 @@ Defects found while taking these, and fixed before the commit that added them:
   strip now scrolls the open section into view.
 - The side panel said "Ready enterprise plan" and left a dangling "then" before Check again.
 - A failed default read "computer.)," with the tool's full stop inside the parenthesis.
+
+## C14: Jobs that filter like filters
+
+Run by Claude on 2026-12-20 with `jobs-e2e.mjs` (log: `../36-e2e-c14.txt`): the real app in Chromium with the local test
+account (Replay model). Greenhouse, Lever and Ashby answers for three fictional companies (Initech, Acme Labs, Globex) are
+invented in the script; Greenhouse descriptions answer after 1.5 s so the reading state shows. The script counts board
+requests to prove that no filter change searches again, and Greenhouse description requests to prove only shown jobs are read.
+
+| File | What it shows |
+|---|---|
+| e2e-70-jobs-reading.png | C14b: right after Find jobs, the Greenhouse rows are being read: no score, Create resume not yet available |
+| e2e-71-jobs.png | C14a: the default filters (past 3 days, up to 3 years, United States, defense hidden) once every row is read |
+| e2e-72-jobs-filtered.png | C14a: six filters changed, Search in results narrowing to one job, Reset filters (6) |
+| e2e-73-jobs-mobile.png, e2e-74-jobs-dark.png | C14c: the search bar, every job title chip shown, on a phone and in dark mode |
+| e2e-75-settings-job-search.png | C14c: Profile, Settings, Job search: excluded title words, companies to skip, the career pages folded away |
+
+Defects found while taking these, and fixed before the commit that added them: jobs in Estonia, Greece and other countries
+passed "United States" (the non-US list was short, and the US-name check was case-sensitive, so "United States" never
+counted); the Job search card made the right column of Settings much taller than the left; Reset filters wrapped onto a
+line of its own under the filter pills; toasts covered the pipeline's Jobs screenshot.

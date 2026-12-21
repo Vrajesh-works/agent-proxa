@@ -123,7 +123,7 @@ nothing. **Download CSV** exports the list.
 | Path | What |
 |---|---|
 | `proxa-web/` | The product: landing page, app (`app/index.html`, `js/app.js`), core logic (`js/core/`) |
-| `proxa-web/js/core/` | Pure modules shared with the tests: check (`trace.js`), gate (`gate.js`), policy (`policy.js`), loop (`agent.js`), matching (`criteria.js`), skill overlap (`match.js`, `skills.js`), tracker (`tracker.js`), job ranking (`feed.js`), agent sessions and Home (`session.js`), session chat (`copilot.js`), default and backup model (`models.js`), master (`master.js`), renderer (`render.js`), resume PDF (`pdf.js`), autofill handoff (`handoff.js`) |
+| `proxa-web/js/core/` | Pure modules shared with the tests: check (`trace.js`), gate (`gate.js`), policy (`policy.js`), loop (`agent.js`), matching (`criteria.js`), skill overlap (`match.js`, `skills.js`), tracker (`tracker.js`), job ranking (`feed.js`), Jobs filters (`jobfilter.js`), agent sessions and Home (`session.js`), session chat (`copilot.js`), default and backup model (`models.js`), master (`master.js`), renderer (`render.js`), resume PDF (`pdf.js`), autofill handoff (`handoff.js`) |
 | `proxa-extension/` | Chrome extension: passes model requests from the app to the connector, shows the app's account and models, reads a job posting (`job.js`) and fills application forms (`fill.js`) on your click, in the side panel. Keeps byte-for-byte copies of the app's matching and model modules (`finder.js`, `core/`). No standing access to any site |
 | `proxa-connector/` | Native messaging host: runs your own Claude Code or Codex CLI, locked down, in a temporary folder |
 | `docs/CONTRACT.md` | The contract, written before the core code |
@@ -135,7 +135,7 @@ nothing. **Download CSV** exports the list.
 ## Status, 2026-12-20
 
 What ran:
-- the tests, 147 of 147;
+- the tests, 156 of 156;
 - the fixture eval: 26 cases, 21 caught, 5 known gaps missed;
 - a Playwright E2E run of the whole pipeline in local test mode (`evidence/28-e2e-c12.txt`);
 - autofill on a fixture form, and the real extension's handoff in Chromium (`evidence/11-autofill-e2e.txt`);
@@ -146,6 +146,8 @@ What ran:
   Claude Code that fails every call: Claude as default fails, Codex answers as the backup and writes a resume that
   passes the check, then Fill, Draft answers and "I submitted it" join the same Agent session; Gemini is listed as
   Coming soon and cannot be picked (`evidence/33-e2e-c13-gemini-soon.txt`);
+- Jobs filters (C14): one search, then every filter changes the list at once with no new board request, and Greenhouse
+  descriptions are read only for the jobs shown (`evidence/36-e2e-c14.txt`);
 - one dev-split live call through the connector.
 
 Not run yet, each recorded in its own file once it runs:

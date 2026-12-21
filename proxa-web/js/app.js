@@ -10,10 +10,10 @@ import * as auth from './auth.js';
 import { GOOGLE_CLIENT_ID } from './config.js';
 import { extractText } from './upload.js';
 import { DEMO_RESUME_TEXT } from './demo.js';
-import { DEFAULTS as FIND, searchBoards } from './finder.js';
+import { DEFAULTS as FIND, fetchBoards, greenhouseDetail } from './finder.js';
 import { tailorOne, parseTailored } from './core/agent.js';
 import { fit } from './core/match.js';
-import { rankFeed } from './core/feed.js';
+import { FILTER_DEFAULTS, POSTED, EXPERIENCE, filterJobs, changedFilters } from './core/jobfilter.js';
 import { copilotPrompt, checkReply } from './core/copilot.js';
 import { newSession, addStep, addChat, withSession, latest, agentList, homeQueue, logEvents } from './core/session.js';
 import { PROVIDERS, AVAILABLE, MODEL_NAMES, cleanPrefs, label } from './core/models.js';
@@ -55,7 +55,7 @@ const chip = j => { const [t, c] = STATUS[statusOf(j)] || [statusOf(j), '']; ret
 const INVALID = { 'not-approved': 'it is not approved', expired: 'more than 24 hours passed since you approved it', 'resume-changed': 'the resume changed', 'master-changed': 'your master resume changed', 'jd-changed': 'the job posting changed', malformed: 'the approval record is damaged' };
 const getMaster = async () => (await db.kvGet('master'))?.master || null;
 const CRIT_KEYS = ['roles', 'exclude', 'skipCompanies', 'hours', 'maxYears', 'usOnly', 'skipDefense', 'boards'];
-const getCriteria = async () => ({ ...Object.fromEntries(CRIT_KEYS.map(k => [k, FIND[k]])), minSkills: 2, ...(await db.kvGet('criteria', {})) });
+const getCriteria = async () => ({ ...FILTER_DEFAULTS, ...Object.fromEntries(CRIT_KEYS.map(k => [k, FIND[k]])), minSkills: 2, ...(await db.kvGet('criteria', {})) });
 // C6c: a new decision on a job, or a new master, removes handoffs the extension holds. No extension, nothing to remove.
 const unstage = p => (conn.extension ? bridge.call('unstage', p, 5000).catch(() => {}) : Promise.resolve());
 // C8c: the extension scores job pages against the confirmed master, so it gets a fresh copy whenever the master, the
@@ -84,7 +84,7 @@ async function takeEventsNow() {
   return logged.size;
 }
 // Signing out also drops what the extension holds for this account: approved resumes, master, account and models.
-const signOut = async () => { await unstage({ all: true }); await forgetExt(); auth.signOut(); toast('Signed out'); showAuth(); };
+const signOut = async () => { feedCache = null; await unstage({ all: true }); await forgetExt(); auth.signOut(); toast('Signed out'); showAuth(); };
 
 let conn = { ready: false };
 async function refreshConn() {
@@ -112,13 +112,14 @@ const QUEUE = { review: ['Review the resume', 'file', 'wait'], apply: ['Apply wi
 const sessionHref = id => `#/agent/${encodeURIComponent(id)}`;
 async function home() {
   const u = auth.current(), m = await db.kvGet('master'), all = await counts(), found = await db.kvGet('feed', null);
+  const matches = m?.master && found ? filterJobs(found.jobs, m.master, await getCriteria()).total : 0;
   const sum = summary(all), q = homeQueue(all);
   const setup = [
     [!!m, 'Add your master resume', 'Every resume is built only from it', '#/profile/master'],
     [!!conn.extension, 'Install the Proxa extension', 'It connects your model and fills application forms', '#/profile/models'],
     [conn.ready, 'Connect a model', 'Claude or ChatGPT on your computer, through the extension and the local connector', '#/profile/models'],
   ].filter(([ok]) => !ok);
-  const tiles = [['Matches', found?.jobs.length || 0, 'target', '#/jobs'], ['To review', all.filter(j => statusOf(j) === 'ready').length, 'file', '#/agent'], ['To apply', sum.approved, 'autofill', '#/tracker'],
+  const tiles = [['Matches', matches, 'target', '#/jobs'], ['To review', all.filter(j => statusOf(j) === 'ready').length, 'file', '#/agent'], ['To apply', sum.approved, 'autofill', '#/tracker'],
     ['Applied', sum.applied, 'calendar', '#/tracker'], ['Interviewing', sum.interviewing, 'users', '#/tracker'], ['Offers', sum.offer, 'award', '#/tracker']];
   view.innerHTML = `<div class="fade"><div class="head"><div><h1>Hi, ${esc(first(u.name))}</h1><p class="lead">Where your applications stand. Find jobs, create a resume for the ones you want, apply with autofill, and track each one.</p></div>
     <a class="btn pri" href="#/jobs">${icon('search')}Find jobs</a></div>
@@ -130,63 +131,88 @@ async function home() {
       : empty('check', 'Nothing waiting on you', 'When a resume is ready to review, a job is ready to apply, or an application needs a follow up, it shows here.', `<a class="btn" href="#/jobs">${icon('search')}Find jobs</a>`)}</div></div>`;
 }
 
-/* ---------------- jobs (C12b) ---------------- */
+/* ---------------- jobs (C12b, C14) ---------------- */
+// Find jobs reads the boards once (every job whose title matches); the filters then act on that list at once (C14a).
+// Greenhouse descriptions are read only for the jobs the filters show (C14b).
 let findRun = null;   // { msg } while a search runs
-let jobsTab = 'found';
+let jobsTab = 'found', rolesOpen = false, shown = 50;
 const live = new Set();   // job ids whose resume is being written right now
+const reading = new Set();   // job ids whose description is being read
+let feedCache = null;   // the saved search, kept in memory while descriptions arrive
+const loadFeed = async () => (feedCache ??= await db.kvGet('feed', null));
+const roleList = c => String(c.roles || '').split(',').map(x => x.trim()).filter(Boolean);
+const saveCriteria = async patch => { await db.kvSet('criteria', { ...(await db.kvGet('criteria', {})), ...patch }); syncExt(); };
+
 async function jobsPage() {
-  const master = await getMaster(), criteria = await getCriteria(), saved = await db.kvGet('feed', null), all = await db.jobsAll();
+  const master = await getMaster(), criteria = await getCriteria();
+  const roles = roleList(criteria), few = rolesOpen ? roles : roles.slice(0, 4);
+  const sel = (id, label, opts, val) => `<label class="fsel"><select id="${id}" aria-label="${label}">${opts.map(([v, t]) => `<option value="${v}" ${String(v) === String(val) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
+  const tog = (key, text) => `<button type="button" class="fchip" data-tog="${key}" aria-pressed="${!!criteria[key]}">${icon('check')}${text}</button>`;
+  view.innerHTML = `<div class="fade"><div class="head"><div><h1>Jobs</h1><p class="lead">Jobs from company career pages that match the titles you search, ranked by how many of the skills they name are in your master resume. Pick one and click Create resume.</p></div></div>
+  ${master ? '' : `<div class="banner warn">${icon('alert')}<div class="grow">Add your master resume first. Jobs are ranked against it and every resume is built from it.</div><a class="btn sm" href="#/profile/master">Master resume</a></div>`}
+  <div class="card js-search"><div class="js-bar"><div class="js-roles" id="js-roles">${icon('search')}${few.map(r => `<span class="rchip">${esc(r)}<button type="button" data-rmrole="${esc(r)}" aria-label="Remove ${esc(r)}">${icon('x')}</button></span>`).join('')}${roles.length > 4 ? `<button type="button" class="rmore" id="js-more">${rolesOpen ? 'Show less' : `+${roles.length - 4} more`}</button>` : ''}<input id="js-add" placeholder="${roles.length ? 'Add a job title' : 'Job title, for example software engineer'}" aria-label="Add a job title" autocomplete="off"></div>
+    <button class="btn pri" id="fd-go" ${master && !findRun && roles.length ? '' : 'disabled'}>${findRun ? '<span class="spin"></span>Searching' : 'Find jobs'}</button></div>
+    <div class="fbar" id="fbar" ${jobsTab === 'found' ? '' : 'hidden'}>${sel('f-hours', 'Date posted', POSTED, criteria.hours)}${sel('f-years', 'Experience', EXPERIENCE, criteria.maxYears)}${sel('f-place', 'Location', [['us', 'United States'], ['any', 'Anywhere']], criteria.usOnly ? 'us' : 'any')}
+      ${tog('remote', 'Remote only')}${tog('hideNoSponsor', 'Hide no sponsorship')}${tog('hideAgency', 'Hide agencies')}${tog('skipDefense', 'Hide defense')}</div></div>
+  <div class="toolbar"><div class="seg" role="tablist"><button data-t="found" class="${jobsTab === 'found' ? 'on' : ''}" role="tab" aria-selected="${jobsTab === 'found'}">From your search <span class="muted" id="n-found"></span></button><button data-t="mine" class="${jobsTab === 'mine' ? 'on' : ''}" role="tab" aria-selected="${jobsTab === 'mine'}">Saved <span class="muted" id="n-mine"></span></button></div>
+    <span class="grow"></span><button type="button" class="linkish" id="f-reset" hidden>Reset filters</button>${jobsTab === 'found' ? `<label class="fq">${icon('search')}<input id="f-q" type="search" placeholder="Search in results" aria-label="Search in results" value="${esc(criteria.q || '')}"></label>${sel('f-sort', 'Sort', [['match', 'Best match'], ['newest', 'Newest']], criteria.sort)}` : ''}</div>
+  <p class="hint js-status" id="fd-status"></p>
+  <div class="card" id="fd-card"></div></div>`;
+
+  $('#js-add').onkeydown = async e => {
+    if (e.key !== 'Enter' && e.key !== ',') return;
+    e.preventDefault();
+    const add = e.target.value.split(',').map(x => x.trim().toLowerCase()).filter(x => x && !roles.includes(x));
+    if (!add.length) return;
+    await saveCriteria({ roles: [...roles, ...add].join(', ') }); await jobsPage(); $('#js-add')?.focus(); runFind();
+  };
+  $$('[data-rmrole]').forEach(b => b.onclick = async () => { await saveCriteria({ roles: roles.filter(r => r !== b.dataset.rmrole).join(', ') }); await jobsPage(); if (roleList(await getCriteria()).length) runFind(); });
+  $('#js-more') && ($('#js-more').onclick = () => { rolesOpen = !rolesOpen; jobsPage(); });
+  $('#fd-go').onclick = () => runFind();
+  const onSel = (id, fn) => $(`#${id}`) && ($(`#${id}`).onchange = async e => { shown = 50; await saveCriteria(fn(e.target.value)); drawResults(); });
+  onSel('f-hours', v => ({ hours: Number(v) }));
+  onSel('f-years', v => ({ maxYears: Number(v) }));
+  onSel('f-place', v => ({ usOnly: v === 'us' }));
+  onSel('f-sort', v => ({ sort: v }));
+  $$('[data-tog]').forEach(b => b.onclick = async () => { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); shown = 50; await saveCriteria({ [b.dataset.tog]: on }); drawResults(); });
+  $('#f-reset').onclick = async () => { const { sort, ...rest } = FILTER_DEFAULTS; shown = 50; await saveCriteria(rest); jobsPage(); };
+  let qt; $('#f-q') && ($('#f-q').oninput = e => { clearTimeout(qt); qt = setTimeout(async () => { shown = 50; await saveCriteria({ q: e.target.value }); drawResults(); }, 150); });
+  $$('.toolbar [data-t]').forEach(b => b.onclick = () => { jobsTab = b.dataset.t; shown = 50; jobsPage(); });
+  await drawResults();
+}
+
+// The results, the counts, the status line and Reset filters, drawn without touching the search bar or the filters.
+async function drawResults() {
+  if (!$('#fd-card')) return;
+  const master = await getMaster(), criteria = await getCriteria(), saved = await loadFeed(), all = await db.jobsAll();
   const byId = new Map(all.map(j => [j.id, j]));
-  const found = master && saved ? rankFeed(saved.jobs, master, criteria) : [];
-  const mine = master ? all.map(job => ({ job, fit: fit(job, master, criteria) })) : [];
-  const items = jobsTab === 'found' ? found : mine;
+  const res = master && saved ? filterJobs(saved.jobs, master, criteria) : { items: [], total: 0, pending: [] };
+  const mine = master ? all.map(job => ({ job, fit: fit(job, master, criteria), pending: false })) : [];
+  const items = jobsTab === 'found' ? res.items : mine;
+  $('#n-found').textContent = master && saved ? res.total : '';
+  $('#n-mine').textContent = all.length;
+  const n = changedFilters(criteria);
+  $('#f-reset').hidden = !n; $('#f-reset').textContent = `Reset filters (${n})`;
+  const unread = res.items.filter(x => x.pending).length;
+  $('#fd-status').textContent = findRun ? findRun.msg : jobsTab !== 'found' || !saved ? ''
+    : `${res.total} of ${saved.jobs.length} jobs match your filters. Searched ${ago(saved.at)} across ${saved.boards} company career pages.${unread ? ` Reading ${unread} job descriptions.` : ''}`;
   const chips = (xs, cls) => xs.map(x => `<span class="chip plain ${cls}">${esc(x)}</span>`).join('');
-  const action = j => { const have = byId.get(j.id);
+  const action = (j, pending) => { const have = byId.get(j.id);
     if (live.has(j.id)) return `<a class="btn sm" href="${sessionHref(j.id)}"><span class="spin"></span>Creating</a>`;
     if (have && (latest(have) || have.tailored)) return `<span class="fd-act">${chip(have)}<a class="btn sm" href="${sessionHref(j.id)}">Open</a></span>`;
-    return `<button class="btn sm pri" data-create="${esc(j.id)}" ${master ? '' : 'disabled'}>${icon('file')}Create resume</button>`; };
-  const row = ({ job: j, fit: f }) => `<article class="fd-row">
-      <div class="fd-score${f.score === null ? ' none' : ''}" title="Skill overlap with your master resume"><b>${f.score === null ? '-' : `${f.score}%`}</b><span>overlap</span></div>
+    return `<button class="btn sm pri" data-create="${esc(j.id)}" ${master && !pending ? '' : 'disabled'}>${icon('file')}Create resume</button>`; };
+  const row = ({ job: j, fit: f, pending }) => `<article class="fd-row">
+      <div class="fd-score${f.score === null ? ' none' : ''}" title="Skill overlap with your master resume">${pending ? '<span class="spin"></span><span>reading</span>' : `<b>${f.score === null ? '-' : `${f.score}%`}</b><span>overlap</span>`}</div>
       <div class="grow fd-main"><a class="fd-title" href="${esc(safeUrl(j.url))}" target="_blank" rel="noopener noreferrer">${esc(j.title)}</a>
         <span class="s">${esc(j.company)}${j.location ? ` · ${esc(j.location.split(/[;]/)[0])}` : ''}${j.posted ? ` · posted ${esc(ago(j.posted))}` : ''}</span>
-        <div class="fd-chips">${chips(f.matched, 'c-approved')}${chips(f.missing, 'fd-gap')}${chips(f.flags, '')}</div></div>
-      ${action(j)}</article>`;
-  const field = (id, label, val, hint = '', type = 'text') => `<div><label class="f" for="${id}">${label}</label><input id="${id}" type="${type}" value="${esc(val)}" ${type === 'number' ? 'min="0"' : ''}>${hint ? `<div class="hint">${hint}</div>` : ''}</div>`;
-  const roles = String(criteria.roles).split(',').map(x => x.trim()).filter(Boolean);
-  view.innerHTML = `<div class="fade"><div class="head"><div><h1>Jobs</h1><p class="lead">Jobs from public company boards that pass your search, ranked by how many of the skills they name are in your master resume. Pick one and click Create resume.</p></div>
-    <button class="btn pri" id="fd-go" ${master && !findRun ? '' : 'disabled'}>${findRun ? '<span class="spin"></span>Searching' : `${icon('search')}Find jobs`}</button></div>
-  ${master ? '' : `<div class="banner warn">${icon('alert')}<div class="grow">Add your master resume first. Jobs are ranked against it and every resume is built from it.</div><a class="btn sm" href="#/profile/master">Master resume</a></div>`}
-  <details class="card crit" id="crit" ${saved ? '' : 'open'}><summary><span class="grow"><b>Search</b><span class="muted">${esc(roles.slice(0, 3).join(', '))}${roles.length > 3 ? ` and ${roles.length - 3} more` : ''}${criteria.usOnly ? ' · United States' : ''}${criteria.hours ? ` · posted in the last ${esc(criteria.hours)} hours` : ''}</span></span>${icon('sliders')}</summary>
-    <form id="critform" autocomplete="off" class="card-b" style="padding-top:0">
-      <div class="row2"><div><label class="f" for="c-roles">Job titles to include</label><textarea id="c-roles" rows="2">${esc(criteria.roles)}</textarea><div class="hint">Comma separated. A job's title must contain one of these.</div></div>
-      <div><label class="f" for="c-exclude">Words that rule a title out</label><textarea id="c-exclude" rows="2">${esc(criteria.exclude)}</textarea></div></div>
-      <div class="row2">${field('c-hours', 'Posted within (hours)', criteria.hours, '0 means any age', 'number')}${field('c-years', 'Most years of experience asked', criteria.maxYears, '', 'number')}</div>
-      <div class="row2">${field('c-skip', 'Companies to skip', criteria.skipCompanies)}<div class="crit-checks"><label><input type="checkbox" id="c-us" ${criteria.usOnly ? 'checked' : ''}>Only jobs in the United States</label>
-        <label><input type="checkbox" id="c-def" ${criteria.skipDefense ? 'checked' : ''}>Skip defense employers</label></div></div>
-      <label class="f" for="c-boards">Company boards</label><textarea id="c-boards" rows="3" style="font:12px/1.5 var(--mono)">${esc(criteria.boards)}</textarea><div class="hint">greenhouse:token, lever:token or ashby:token. Public job JSON only. <button type="button" class="linkish" id="c-reset">Reset to the defaults</button></div>
-    </form></details>
-  <div class="toolbar"><div class="seg" role="tablist"><button data-t="found" class="${jobsTab === 'found' ? 'on' : ''}" role="tab" aria-selected="${jobsTab === 'found'}">From your search <span class="muted">${found.length}</span></button><button data-t="mine" class="${jobsTab === 'mine' ? 'on' : ''}" role="tab" aria-selected="${jobsTab === 'mine'}">Saved <span class="muted">${all.length}</span></button></div>
-    <p class="hint" id="fd-status" style="margin:0">${findRun ? esc(findRun.msg) : jobsTab === 'found' && saved ? `Last search ${esc(ago(saved.at))}: ${esc(saved.boards)} boards read.` : ''}</p></div>
-  <div class="card">${items.length ? `<div class="fd-list">${items.map(row).join('')}</div><p class="hint" style="padding:0 20px 16px">Filled skills are in your master. Dashed ones the posting names and your master does not show: gaps for you to judge, never added to a resume.</p>`
-    : jobsTab === 'found' ? empty('search', saved ? 'No matches this time' : 'No search yet', saved ? 'Loosen your search, then click Find jobs again.' : 'Click Find jobs. Proxa reads the public boards on your search and ranks what it finds. No model is used until you create a resume.')
-    : empty('briefcase', 'No saved jobs', 'A job is saved when you create a resume for it, or send it from the extension.')}</div></div>`;
-  $('#critform').onchange = () => saveCriteriaForm();
-  $('#c-reset').onclick = async () => { await db.kvSet('criteria', {}); syncExt(); jobsPage(); toast('Search reset to the defaults'); };
-  $$('.toolbar [data-t]').forEach(b => b.onclick = () => { jobsTab = b.dataset.t; jobsPage(); });
-  $('#fd-go').onclick = async () => {
-    if (findRun) return;
-    await saveCriteriaForm();
-    findRun = { msg: 'Starting' }; jobsTab = 'found';
-    const onJobs = () => /^#\/jobs/.test(location.hash);
-    const status = msg => { findRun.msg = msg; const el = $('#fd-status'); if (el && onJobs()) el.textContent = msg; };
-    if (onJobs()) jobsPage();
-    try {
-      const res = await searchBoards({ ...(await getCriteria()), sources: { boards: true, simplify: false } }, status);
-      await db.kvSet('feed', { at: Date.now(), boards: res.stats.boards, jobs: res.jobs.map(j => ({ id: j.id, title: j.title, company: j.company, location: j.location || '', url: safeUrl(j.url), posted: j.posted || 0, description: String(j.description || '').slice(0, 30000) })) });
-    } catch (e) { toast(e.message, 'err'); }
-    findRun = null;
-    if (onJobs()) jobsPage(); else toast('Job search finished');
-  };
+        <div class="fd-chips">${pending ? '<span class="fd-wait">Reading the job description for skills and requirements</span>' : `${chips(f.matched, 'c-approved')}${chips(f.missing, 'fd-gap')}${chips(f.flags, '')}`}</div></div>
+      ${action(j, pending)}</article>`;
+  $('#fd-card').innerHTML = items.length ? `<div class="fd-list">${items.slice(0, shown).map(row).join('')}</div>${items.length > shown ? `<div class="fd-more"><button class="btn" id="fd-more">Show ${Math.min(50, items.length - shown)} more</button></div>` : ''}<p class="hint" style="padding:0 20px 16px">Filled skills are in your master. Dashed ones the posting names and your master does not show: gaps for you to judge, never added to a resume.</p>`
+    : jobsTab === 'found' ? empty('search', saved ? 'No jobs match these filters' : 'No search yet', saved ? 'Loosen a filter above, or add another job title.' : 'Add the job titles you want and click Find jobs. Proxa reads public company career pages and ranks what it finds. No model is used until you create a resume.',
+      saved && n ? '<button class="btn" id="fd-loosen">Reset filters</button>' : '')
+    : empty('briefcase', 'No saved jobs', 'A job is saved when you create a resume for it, or send it from the extension.');
+  $('#fd-more') && ($('#fd-more').onclick = () => { shown += 50; drawResults(); });
+  $('#fd-loosen') && ($('#fd-loosen').onclick = () => $('#f-reset').click());
   $$('[data-create]').forEach(b => b.onclick = async () => {
     const it = items.find(x => x.job.id === b.dataset.create); if (!it) return;
     const j = it.job;
@@ -195,13 +221,42 @@ async function jobsPage() {
     createResume(j.id);
     location.hash = sessionHref(j.id);
   });
+  if (jobsTab === 'found' && res.pending.length) readDescriptions(res.pending);
 }
-async function saveCriteriaForm() {
-  const f = $('#critform'); if (!f) return;
-  const v = id => $(`#${id}`), num = id => Number(v(id).value);
-  await db.kvSet('criteria', { ...(await db.kvGet('criteria', {})), roles: v('c-roles').value, exclude: v('c-exclude').value, skipCompanies: v('c-skip').value, hours: num('c-hours'), maxYears: num('c-years'),
-    usOnly: v('c-us').checked, skipDefense: v('c-def').checked, boards: v('c-boards').value });
-  syncExt();
+
+// C14b: reads the descriptions of the shown jobs that came without one, 8 at once, each once, kept with the search.
+let saveT = null, drawT = null;
+async function readDescriptions(jobs) {
+  const todo = jobs.filter(j => !reading.has(j.id));
+  if (!todo.length) return;
+  todo.forEach(j => reading.add(j.id));
+  let i = 0;
+  await Promise.all(Array.from({ length: Math.min(8, todo.length) }, async () => {
+    while (i < todo.length) {
+      const j = todo[i++];
+      try { j.description = String(await greenhouseDetail(j)).slice(0, 30000); } catch { j.description = ''; }
+      j.read = true; reading.delete(j.id);
+      clearTimeout(saveT); saveT = setTimeout(() => feedCache && db.kvSet('feed', feedCache), 800);
+      if (!drawT) drawT = setTimeout(() => { drawT = null; if (/^#\/jobs/.test(location.hash)) drawResults(); }, 600);
+    }
+  }));
+}
+
+async function runFind() {
+  if (findRun || !(await getMaster())) return;
+  findRun = { msg: 'Starting' }; jobsTab = 'found'; shown = 50;
+  const onJobs = () => /^#\/jobs/.test(location.hash);
+  const status = msg => { findRun.msg = msg; const el = $('#fd-status'); if (el && onJobs()) el.textContent = msg; };
+  if (onJobs()) jobsPage();
+  try {
+    const res = await fetchBoards({ ...(await getCriteria()), sources: { boards: true, simplify: false } }, status);
+    feedCache = { at: Date.now(), boards: res.stats.boards, jobs: res.jobs.map(j => ({ id: j.id, title: j.title, company: j.company, location: j.location || '', url: safeUrl(j.url), posted: j.posted || 0,
+      board: j.board || '', token: j.token || '', nid: j.nid || '', description: String(j.description || '').slice(0, 30000) })) };
+    reading.clear();
+    await db.kvSet('feed', feedCache);
+  } catch (e) { toast(e.message, 'err'); }
+  findRun = null;
+  if (onJobs()) jobsPage(); else toast('Job search finished');
 }
 
 /* ---------------- agent sessions (C12c) ---------------- */
@@ -767,12 +822,19 @@ async function models() {
   $$('[data-model]').forEach(el => el.onchange = async () => { await saveModels({ model: { ...prefs.model, [el.dataset.model]: el.value } }); toast('Saved'); });
 }
 async function settings() {
-  const s = await db.getSettings(), u = auth.current(), dark = document.documentElement.dataset.theme === 'dark';
+  const s = await db.getSettings(), u = auth.current(), dark = document.documentElement.dataset.theme === 'dark', crit = await getCriteria();
   pbody().innerHTML = `<div class="fade"><div class="head sub"><div><h2>Settings</h2><p class="lead">Your writing rules, how Proxa looks, and your data.</p></div></div>
   <div class="grid-2"><div style="display:flex;flex-direction:column;gap:16px">
     <div class="card"><div class="card-h"><h3>Writing rules</h3></div><div class="card-b" style="padding-top:0"><label class="f" for="s-ban">Words a resume must never use</label><textarea id="s-ban" rows="2">${esc(s.bannedWords)}</textarea><div class="hint">The truthfulness check also refuses dashes and anything not in your master resume.</div></div></div>
     <div class="card"><div class="card-h"><h3>Appearance</h3></div><div class="card-b"><button class="btn" id="s-theme">${icon(dark ? 'sun' : 'moon')}${dark ? 'Light' : 'Dark'} mode</button></div></div>
+    <div class="card"><div class="card-h"><h3>Job search</h3><button type="button" class="linkish" id="c-reset">Reset to the defaults</button></div><form class="card-b" id="s-search" autocomplete="off" style="padding-top:0">
+      <p class="t2" style="font-size:13px;margin-bottom:12px">Rules every search follows. The filters you change often are on the Jobs page.</p>
+      <label class="f" for="c-exclude">Words that rule a job title out</label><textarea id="c-exclude" rows="3">${esc(crit.exclude)}</textarea>
+      <label class="f" for="c-skip">Companies to skip</label><input id="c-skip" value="${esc(crit.skipCompanies)}"><div class="hint">Comma separated.</div>
+      <details class="s-adv"><summary>Company career pages searched (${String(crit.boards).split(',').filter(x => x.trim()).length})</summary><textarea id="c-boards" rows="4" style="font:12px/1.5 var(--mono)">${esc(crit.boards)}</textarea><div class="hint">greenhouse:company, lever:company or ashby:company, from the address of the company's job page. Public job listings only.</div></details>
+    </form></div>
   </div><div style="display:flex;flex-direction:column;gap:16px">
+
     <div class="card"><div class="card-h"><h3>Account and data</h3></div><div class="card-b">
       <p class="t2" style="font-size:13px">Signed in as <b>${esc(u.name)}</b>${u.e2e ? ' (local test account)' : ` with Google (${esc(u.email)})`}. Everything Proxa keeps is in this browser only: your master resume, jobs, sessions, decisions and the tracker. <a href="../privacy.html" target="_blank" rel="noopener">Privacy policy</a></p>
       <div class="flex wrapf" style="margin-top:12px"><button class="btn" id="s-clear">${icon('refresh')}Clear search results</button><button class="btn" id="s-out">${icon('logout')}Sign out</button></div>
@@ -782,9 +844,11 @@ async function settings() {
   const save = async patch => { await db.kvSet('settings', { ...(await db.getSettings()), ...patch }); };
   $('#s-ban').onchange = e => save({ bannedWords: e.target.value }).then(() => { syncExt(); toast('Saved'); });
   $('#s-theme').onclick = () => { toggleTheme(); settings(); };
-  $('#s-clear').onclick = async () => { await db.kvSet('feed', null); toast('Search results cleared'); };
+  $('#s-search').onchange = async () => { await saveCriteria({ exclude: $('#c-exclude').value, skipCompanies: $('#c-skip').value, boards: $('#c-boards').value }); toast('Saved. Find jobs again to use it.'); };
+  $('#c-reset').onclick = async () => { await saveCriteria({ exclude: FIND.exclude, skipCompanies: FIND.skipCompanies, boards: FIND.boards }); toast('Job search reset to the defaults'); settings(); };
+  $('#s-clear').onclick = async () => { feedCache = null; await db.kvSet('feed', null); toast('Search results cleared'); };
   $('#s-out').onclick = signOut;
-  $('#s-wipe').onclick = async () => { if (!confirm('Delete your master resume, jobs, sessions, decisions and tracker from this browser? This cannot be undone.')) return; await db.wipeAll(); await unstage({ all: true }); await forgetExt(); auth.signOut(); toast('All your data was deleted'); showAuth(); };
+  $('#s-wipe').onclick = async () => { if (!confirm('Delete your master resume, jobs, sessions, decisions and tracker from this browser? This cannot be undone.')) return; feedCache = null; await db.wipeAll(); await unstage({ all: true }); await forgetExt(); auth.signOut(); toast('All your data was deleted'); showAuth(); };
 }
 const PSEC = [['master', 'Master resume', 'file'], ['answers', 'Application answers', 'list'], ['models', 'Models', 'plug'], ['settings', 'Settings', 'sliders']];
 async function profile(sec) {

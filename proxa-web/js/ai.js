@@ -20,6 +20,6 @@ export async function ask({ system, user, max_tokens = 4000 }) {
   const s = await getSettings();
   if (s.provider === 'replay') return { text: await replay({ system, user }, { fabricate: s.fabricate }), provider: 'replay', model: '', fellBack: false, errors: [] };
   if (extInfo === undefined) extInfo = await bridge.detect();
-  if (!extInfo) throw new Error('Install the Proxa extension and connector to use a model on this computer. See Profile, Models.');
+  if (!extInfo) throw new Error('Proxa cannot reach its Chrome extension in this browser. Your models run on this computer through the Proxa extension and the Proxa Connector; Profile, Models shows how to add them.');
   return askWith(cleanPrefs(s.models), (provider, model) => bridge.call('ask', { provider, model, max_tokens, system, user }, 600000).then(r => r.text));
 }

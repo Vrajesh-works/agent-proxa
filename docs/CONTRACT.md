@@ -274,3 +274,26 @@ same Agent session. Everything still runs on the user's computer, with the user'
   page op `applied` becomes `events`: the app appends each event as a step to that session (or the job's latest if it
   is gone), and `applied` events move the job to Applied as before. Nothing is inferred from a page; Proxa never
   submits.
+
+## C14. Jobs that filter like filters (draft 2026-12-20, before the code)
+
+Vrajesh asked on 2026-12-20 that the Jobs page work like a job site: filters that act on the results at once, and the
+plumbing (which company boards are read, title words that rule a job out) out of sight.
+
+- **C14a. Search once, filter instantly (`finder.js` `fetchBoards`, `core/jobfilter.js`, pure):** **Find jobs** reads
+  the company boards once and keeps every job whose title matches the job titles searched and passes the background
+  rules (excluded title words, companies to skip): title, company, location, date and link, and the description when
+  the board gives it in the list (Lever, Ashby). Nothing else is filtered at search time. The filters then run on that
+  list in the browser, with no new search: date posted (past 24 hours, 3 days, week, month, any time), location
+  (United States or anywhere), remote only, experience asked (at most 1, 2, 3 or 5 years, or any), hide defense
+  employers, hide jobs that will not sponsor, hide staffing agencies, a text search over title, company, location
+  and matched skills, and the order (best match or newest). A job with no date is kept only when the date filter is
+  any time. Changing a job title starts a new search; nothing else does.
+- **C14b. Descriptions as needed:** a board that lists jobs without descriptions (Greenhouse) has each one read only
+  when the current filters show the job: at most 80 at a time, 8 at once, each read once and kept with the search.
+  Until it is read, the row says so and has no overlap score; the experience, clearance and citizenship screens
+  (C5) apply once it is read. The C10a ranking is unchanged for jobs that are read.
+- **C14c. Where things are:** the Jobs page has the job titles (chips, add or remove), **Find jobs**, the filter bar
+  and the results with a count; **Reset filters** appears when a filter differs from its default. The company boards,
+  the excluded title words and the companies to skip move to Profile, Settings, **Job search**, with Reset to the
+  defaults. The filters are saved with the criteria, so the extension (C8b) screens with the same choices.

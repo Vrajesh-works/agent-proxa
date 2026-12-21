@@ -18,6 +18,7 @@ Drafted by Claude (Opus 5.5) on 2026-12-20; Vrajesh checks it against what they 
 | Job page panel (contract C8, `core/match.js`, `core/skills.js`, `tailorOne` in `core/agent.js`, `proxa-extension/job.js`, the copies in `proxa-extension/finder.js` and `proxa-extension/core/`, the side panel's This job section, the app's `#/inbox`, `tests/job-panel.test.js`, `evidence/e2e/c8-job.html`, `evidence/e2e/job-panel-e2e.mjs`) | Claude (Opus 5.5), 2026-12-20, from Vrajesh's decision to add a job page panel like a full job assistant's. The skills list is written for Proxa; the fixture posting is invented, not copied from any site |
 | Application tracker (contract C9, `core/tracker.js`, the app's Tracker page and job page card, the side panel's mark as applied, `tests/tracker.test.js`, `evidence/e2e/tracker-e2e.mjs`) | Claude (Opus 5.5), 2026-12-20, from Vrajesh's decision to add an application tracker like a full job assistant's. The companies in the E2E are fictional |
 | Any local model, one account, one session (contract C13, `core/models.js` and its extension copy, the connector's Codex and Gemini support, the extension's ask and events ops, the side panel's account and models, the app's Models page, `logEvents` in `core/session.js`, `tests/models.test.js`, `evidence/e2e/models-e2e.mjs`) | Claude (Opus 5.5), 2026-12-20, from Vrajesh's request for any model with a default and a backup, one account across website and extension, and autofill in the same session |
+| Jobs that filter like filters (contract C14, `core/jobfilter.js`, `fetchBoards` and the wider US-only location screen in `finder.js` and its extension copy, the Jobs page search bar and filters, Settings, Job search, `tests/jobfilter.test.js`, `evidence/e2e/jobs-e2e.mjs`) | Claude (Opus 5.5), 2026-12-20, from Vrajesh's request that the Jobs filters work like filters and the job boards stay out of sight |
 | E2E screenshots (`evidence/e2e/`) the autofill extension check (`evidence/11-autofill-e2e.txt`), the C7 run (`evidence/15-e2e-c7.txt`), the C8 run (`evidence/18-e2e-c8.txt`) and the C9 run (`evidence/21-e2e-c9.txt`) | Taken by Claude driving Playwright, 2026-12-20 |
 | Visual redesign of the landing page, app and extension side panel on Vrajesh's brand (`proxa-web/index.html`, `css/landing.css`, `js/landing.js`, `css/style.css`, `proxa-extension/sidepanel.*`), and the landing screenshots in `proxa-web/media/` (demo account, taken with Playwright) | Claude (Opus 5.5), 2026-12-20, from Vrajesh's brand kit and instruction |
 
@@ -42,7 +43,7 @@ Drafted by Claude (Opus 5.5) on 2026-12-20; Vrajesh checks it against what they 
 | Job postings in the app | Public Greenhouse, Lever and Ashby job-board APIs, read live | Public postings, read only |
 | Eval snapshot, 40 postings | Same APIs, saved 2026-12-20 by `scripts/snapshot.js` | Public postings |
 | Alex Rivera, Northwind Labs, Contoso Data, Example University | Invented for this project | Synthetic; any resemblance is accidental |
-| Acme Labs, Globex board answers in `evidence/e2e/feed-e2e.mjs`, `pipeline-e2e.mjs` and `models-e2e.mjs` | Invented for the E2E runs | Synthetic |
+| Acme Labs, Globex, Initech board answers in `evidence/e2e/pipeline-e2e.mjs`, `models-e2e.mjs` and `jobs-e2e.mjs` | Invented for the E2E runs | Synthetic |
 
 ## Course material
 

@@ -144,11 +144,13 @@ try {
   await settle(panel); await panel.locator('#acct').screenshot({ path: join(HERE, 'e2e-62-sidepanel-account.png') });
 
   // ---- Create resume with the real models: Claude fails, ChatGPT answers (C13b) ----
-  await app.click('.nav[data-n="jobs"]');
-  await app.waitForSelector('#crit[open]');
+  // The company career pages searched are a background setting: Profile, Settings, Job search (C14c).
+  await app.evaluate(() => { location.hash = '#/profile/settings'; });
+  await app.click('.s-adv summary');
   await app.fill('#c-boards', 'lever:acme-labs');
-  await app.locator('#c-boards').dispatchEvent('change');
+  await app.locator('#c-boards').dispatchEvent('change', { bubbles: true });
   await app.waitForTimeout(300);
+  await app.click('.nav[data-n="jobs"]');
   await app.click('#fd-go');
   await app.waitForSelector('.fd-row', { timeout: 30000 });
   const t0 = Date.now();

@@ -81,17 +81,19 @@ try {
   await settle(app); await shot(app, 'e2e-51-profile-master.png');
 
   // Jobs: search settings, Find jobs.
-  await app.click('.nav[data-n="jobs"]');
-  await app.waitForSelector('#crit[open]');
+  // The company career pages searched are a background setting: Profile, Settings, Job search (C14c).
+  await app.evaluate(() => { location.hash = '#/profile/settings'; });
+  await app.click('.s-adv summary');
   await app.fill('#c-boards', 'lever:acme-labs, ashby:globex');
-  await app.locator('#c-boards').dispatchEvent('change');
+  await app.locator('#c-boards').dispatchEvent('change', { bubbles: true });
   await app.waitForTimeout(300);
+  await app.click('.nav[data-n="jobs"]');
   await app.click('#fd-go');
   await app.waitForSelector('.fd-row', { timeout: 30000 });
   const titles = await app.locator('.fd-title').allInnerTexts();
   expect('Jobs ranks the matches, best first, without the senior title', titles[0] === 'Software Engineer, New Grad' && titles.length === 3 && !titles.some(t => /Senior/.test(t)), titles);
   expect('every match offers Create resume', (await app.locator('[data-create]').count()) === 3, await app.locator('[data-create]').count());
-  await settle(app); await shot(app, 'e2e-52-jobs.png');
+  await app.evaluate(() => document.querySelector('.toasts')?.remove()); await app.mouse.move(0, 0); await settle(app); await shot(app, 'e2e-52-jobs.png');
 
   // Create resume: the Agent session records each step.
   await app.locator('.fd-row').nth(0).locator('[data-create]').click();
@@ -151,7 +153,7 @@ try {
   await app.evaluate(() => { document.documentElement.dataset.theme = 'light'; location.hash = '#/jobs'; });
   await app.setViewportSize({ width: 390, height: 844 });
   await app.waitForSelector('.fd-row');
-  await settle(app); await shot(app, 'e2e-58-jobs-mobile.png');
+  await app.evaluate(() => document.querySelector('.toasts')?.remove()); await settle(app); await shot(app, 'e2e-58-jobs-mobile.png');
   await app.evaluate(() => { location.hash = '#/home'; });
   await app.waitForSelector('.pipe');
   await settle(app); await shot(app, 'e2e-59-home-mobile.png');

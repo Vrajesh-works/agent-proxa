@@ -18,8 +18,11 @@ export const DEFAULTS = {
 const DEFENSE = ["aerojet", "aerospace corporation", "aeroviroment", "aerovironment", "amentum", "anduril", "apex space", "applied intuition federal", "applied physics laboratory", "bae systems", "bespoke technologies", "blue origin", "boeing", "booz allen", "bwx technologies", "caci", "charles stark draper", "cna", "cobham", "collins aerospace", "cubic", "curtiss-wright", "dcs corp", "department of defense", "dlh", "draper", "eagle eye", "epirus", "federal reserve", "firefly aerospace", "frequentis", "gdit", "general atomics", "general dynamics", "grvty", "hadrian", "honeywell aerospace", "honeywell federal", "huntington ingalls", "ida", "impulse space", "institute for defense analyses", "intuitive research", "jacobs", "jet propulsion laboratory", "johns hopkins applied physics", "kbr", "kratos", "l3", "l3harris", "lawrence livermore", "leidos", "lincoln laboratory", "lockheed", "lockheed martin", "los alamos", "m9 solutions", "mantech", "maxar", "mercury systems", "mit lincoln", "mit lincoln laboratory", "mitre", "mitretek", "nasa jpl", "naval nuclear laboratory", "nga", "noblis", "northrop", "northrop grumman", "oak ridge", "palantir", "palladyne", "parsons", "peraton", "planet federal", "pratt & whitney", "pratt and whitney", "raytheon", "relativity space", "riverside research", "rocket lab", "rtx", "saic", "sandia", "saronic", "shield ai", "sierra nevada", "sierra space", "sigma defense", "smx", "space dynamics laboratory", "spacex", "sparksoft", "sri international federal", "stoke space", "str", "textron", "the aerospace corporation", "true anomaly", "two six", "ultra electronics", "ursa major", "us air force", "us army", "us navy", "vannevar", "vantor", "varda", "vectrus", "viasat", "viasat government"];
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const DEFENSE_RE = new RegExp('(?<![a-z0-9])(' + [...DEFENSE].sort((a, b) => b.length - a.length).map(esc).join('|') + ')(?![a-z0-9])', 'i');
-const NON_US = /\b(canada|toronto|vancouver|montreal|ontario|british columbia|india|bangalore|bengaluru|hyderabad|pune|mumbai|gurgaon|chennai|noida|united kingdom|\buk\b|london|ireland|dublin|germany|berlin|munich|france|paris|spain|madrid|barcelona|netherlands|amsterdam|poland|warsaw|krakow|israel|tel aviv|singapore|australia|sydney|melbourne|japan|tokyo|china|beijing|shanghai|brazil|sao paulo|mexico|argentina|colombia|emea|apac|latam|europe|asia|philippines|vietnam|ukraine|romania|portugal|sweden|stockholm|switzerland|zurich|czech|prague|hungary|budapest|turkey|egypt|nigeria|kenya|south africa|dubai|uae|korea|seoul|taiwan|denmark|norway|finland|belgium|austria|italy|milan)\b/i;
-const US_HINT = /\b(united states|usa|u\.s\.|us-remote|remote[ -]?(?:\(|-|,)?\s*us\b|AL|AK|AZ|AR|CA|CO|CT|DE|DC|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY|new york|san francisco|seattle|boston|austin|chicago|los angeles|denver|atlanta)\b/;
+const NON_US = /\b(canada|toronto|vancouver|montreal|ontario|british columbia|india|bangalore|bengaluru|hyderabad|pune|mumbai|gurgaon|chennai|noida|united kingdom|\buk\b|london|ireland|dublin|germany|berlin|munich|france|paris|spain|madrid|barcelona|netherlands|amsterdam|poland|warsaw|krakow|israel|tel aviv|singapore|australia|sydney|melbourne|japan|tokyo|china|beijing|shanghai|brazil|sao paulo|mexico|argentina|colombia|emea|apac|latam|europe|asia|philippines|vietnam|ukraine|romania|portugal|sweden|stockholm|switzerland|zurich|czech|prague|hungary|budapest|turkey|egypt|nigeria|kenya|south africa|dubai|uae|korea|seoul|taiwan|denmark|norway|finland|belgium|austria|italy|milan|rome|estonia|tallinn|greece|athens|latvia|riga|lithuania|vilnius|serbia|belgrade|croatia|zagreb|bulgaria|sofia|slovakia|bratislava|slovenia|ljubljana|luxembourg|iceland|reykjavik|new zealand|auckland|wellington|indonesia|jakarta|malaysia|kuala lumpur|thailand|bangkok|pakistan|karachi|lahore|bangladesh|dhaka|sri lanka|colombo|chile|santiago|peru|lima|uruguay|montevideo|costa rica|saudi|riyadh|qatar|doha|abu dhabi|morocco|ghana|accra|hong kong|scotland|edinburgh|glasgow|england|manchester|belfast|lisbon|porto|copenhagen|oslo|helsinki|brussels|vienna|cairo|lagos|nairobi|cape town|johannesburg|istanbul|ankara|manila|ho chi minh|hanoi|kyiv|kiev|haifa|hamburg|frankfurt|cologne|stuttgart|geneva|lausanne|zug|lyon|rotterdam|eindhoven|the hague|bucharest|cluj|wroclaw|gdansk|calgary|ottawa|waterloo|quebec|guadalajara|monterrey|buenos aires|bogota|medellin|nepal|kathmandu)\b/i;
+// US place names in any case; two-letter state codes only in capitals, so "in" or "or" is not a state.
+const US_NAME = /\b(united states|usa|u\.s\.|us-remote|remote[ -]?(?:\(|-|,)?\s*us\b|new york|san francisco|seattle|boston|austin|chicago|los angeles|denver|atlanta|us|united states of america|remote us)\b/i;
+const US_STATE = /\b(AL|AK|AZ|AR|CA|CO|CT|DE|DC|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY)\b/;
+const US_HINT = { test: l => US_NAME.test(l) || US_STATE.test(l) };
 const CLEARANCE_RE = /(security clearance|clearance (?:is |will be )?(?:required|needed)|active (?:secret|top secret|ts)\b|\bts\/sci\b|top secret|\bsecret clearance\b|public trust|polygraph|\bdod\b.{0,30}clearance|ability to obtain (?:a |an )?(?:u\.?s\.? )?(?:government |security )?clearance|eligib\w+ (?:to obtain|for) (?:a |an )?(?:security )?clearance|\bsci eligib)/i;
 const CITIZEN_RE = /(u\.?s\.? citizen(?:ship|s)?(?: (?:is |are )?(?:required|only|needed))?|citizenship (?:is |will be )?(?:required|needed)|must be (?:a )?(?:u\.?s\.? )?citizen|\bu\.?s\.? persons?\b|\bitar\b|export[- ]control|(?:green card|permanent resident)s? (?:holder )?(?:or|and) (?:u\.?s\.? )?citizens?|citizens? or (?:lawful )?permanent residents?)/i;
 const EEO = /(discriminat|regardless of|protected (?:class|status)|equal opportunity|national origin|without regard)/i;
@@ -100,11 +103,9 @@ export async function greenhouseDetail(j, f = fetch) {
   return stripHtml(d.content || '');
 }
 
-// Company boards + Simplify. progress(msg) is optional.
-export async function searchBoards(opts, progress = () => {}, f = (...a) => fetch(...a)) {
-  const o = makeOpts(opts); const stats = { boards: 0, failed: 0, seen: 0, kept: 0, dropped: {} };
-  const drop = r => { stats.dropped[r] = (stats.dropped[r] || 0) + 1; };
-  let all = [];
+// Reads the company boards (and Simplify when asked). progress(msg) is optional.
+async function readSources(o, stats, progress, f) {
+  const all = [];
   if (o.sources.boards !== false) {
     const boards = list(o.boards).map(b => b.split(':')).filter(([k, t]) => FETCHERS[k] && t);
     progress(`Reading ${boards.length} company boards`);
@@ -119,6 +120,28 @@ export async function searchBoards(opts, progress = () => {}, f = (...a) => fetc
     } catch { stats.failed++; }
   }
   stats.seen = all.length;
+  return all;
+}
+
+// C14a: every job whose title matches the job titles and passes the background rules (excluded title words, companies
+// to skip), whatever its age or place, newest first. No Greenhouse description is read here: the Jobs page reads
+// those for the jobs its filters show.
+export async function fetchBoards(opts, progress = () => {}, f = (...a) => fetch(...a)) {
+  const o = makeOpts({ ...opts, hours: 0, usOnly: false, skipDefense: false });
+  const stats = { boards: 0, failed: 0, seen: 0, kept: 0, dropped: {} };
+  const keep = [];
+  for (const j of await readSources(o, stats, progress, f)) { const r = quickReject(j, o); if (r) stats.dropped[r] = (stats.dropped[r] || 0) + 1; else keep.push(j); }
+  keep.sort((a, b) => b.posted - a.posted);
+  const jobs = dedupe(keep);
+  stats.kept = jobs.length;
+  return { jobs, stats };
+}
+
+// Company boards + Simplify, every screen applied, the newest 80 read in full. progress(msg) is optional.
+export async function searchBoards(opts, progress = () => {}, f = (...a) => fetch(...a)) {
+  const o = makeOpts(opts); const stats = { boards: 0, failed: 0, seen: 0, kept: 0, dropped: {} };
+  const drop = r => { stats.dropped[r] = (stats.dropped[r] || 0) + 1; };
+  const all = await readSources(o, stats, progress, f);
   const keep = [];
   for (const j of all) { const r = quickReject(j, o); if (r) drop(r); else keep.push(j); }
   keep.sort((a, b) => b.posted - a.posted);

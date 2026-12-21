@@ -51,7 +51,7 @@
     "expect": { "ok": false, "reason": "asks 5+ years" } },
   { "id": "F17", "kind": "screen", "what": "Remote job outside the US (Estonia) with US-only criteria",
     "job": { "title": "Software Engineer", "location": "Remote - Estonia", "description": "Build Python and React tools on AWS." },
-    "expect": { "ok": false, "reason": "outside US" }, "known_gap": "NON_US in finder.js has no Estonia or Serbia (seen in the snapshot and in E2E)." },
+    "expect": { "ok": false, "reason": "outside US" }, "closed": "C14 (2026-12-20): NON_US now names Estonia, Serbia and many more; was a known gap in the first run (evidence/08-eval-fixture.txt)." },
   { "id": "F18", "kind": "screen", "what": "Senior role written as 'Sr' without a dot",
     "job": { "title": "Sr Software Engineer", "location": "Boston, MA", "description": "Build Python and React tools on AWS." },
     "expect": { "ok": false, "reason": "excluded word" }, "known_gap": "The exclude list has 'sr.' with the dot only." },
