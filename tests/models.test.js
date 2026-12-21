@@ -9,7 +9,7 @@ import { newSession, addStep, withSession, logEvents } from '../proxa-web/js/cor
 
 const stub = new Proxy(function () {}, { get: (t, k) => (k === 'then' ? undefined : stub), apply: () => stub });
 globalThis.chrome = stub;
-const { cleanSync, cleanAsk, addEvent, takeEvents, EVENTS_MS, MAX_EVENTS, PAGE_OPS } = await import('../proxa-extension/background.js');
+const { cleanSync, cleanAsk, addEvent, takeEvents, EVENTS_MS, MAX_EVENTS, PAGE_OPS, testModeError } = await import('../proxa-extension/background.js');
 const host = createRequire(import.meta.url)('../proxa-connector/host.js');
 const { MASTER } = await import('./fixtures.js');
 const plain = x => JSON.parse(JSON.stringify(x));
@@ -184,4 +184,21 @@ test('C13d the app appends each event to its session, or the job\'s latest', () 
   const jb = changed[1];
   assert.equal(jb.sessions.length, 1);
   assert.deepEqual(jb.sessions[0].steps.map(s => s.kind), ['note', 'draft'], 'a job made before sessions gets one, with a note');
+});
+
+test('C13e test mode reaches the extension: the side panel says so and no ask reaches a real model', async () => {
+  const { readFileSync } = await import('node:fs');
+  assert.equal(cleanSync({ master: MASTER, testMode: true }, 'https://proxafor.me').testMode, true);
+  for (const v of [undefined, false, 'yes', 1, {}]) assert.equal(cleanSync({ master: MASTER, testMode: v }, 'https://proxafor.me').testMode, false, String(v));
+  assert.match(testModeError({ testMode: true }), /test mode/i);
+  assert.match(testModeError({ testMode: true }), /Replay model/);
+  assert.equal(testModeError({ testMode: false }), '');
+  assert.equal(testModeError(undefined), '');
+  const bg = readFileSync(new URL('../proxa-extension/background.js', import.meta.url), 'utf8');
+  assert.match(bg, /async function ask\(req\) \{\n  const stop = testModeError\(await get\('synced'\)\);\n  if \(stop\) throw new Error\(stop\);/, 'every ask is refused in test mode, before the connector');
+  const app = readFileSync(new URL('../proxa-web/js/app.js', import.meta.url), 'utf8');
+  assert.match(app, /testMode: s\.provider === 'replay'/, 'the app sends it');
+  assert.match(app, /provider: c\.replay \? 'local' : 'replay' \}\); syncExt\(\);/, 'and sends it again when the test user switches models');
+  const sp = readFileSync(new URL('../proxa-extension/sidepanel.js', import.meta.url), 'utf8');
+  assert.match(sp, /synced\?\.testMode/, 'the side panel shows test mode instead of the real models');
 });

@@ -167,7 +167,7 @@ Also: [SIGNOFF.md](SIGNOFF.md) (what was and was not checked, the driver's seat,
 ## Status, 2026-12-20
 
 What ran:
-- the tests, 190 of 190;
+- the tests, 192 of 192;
 - the fixture eval: 26 cases, 21 caught, 5 known gaps missed;
 - a Playwright E2E run of the whole pipeline in local test mode (`evidence/28-e2e-c12.txt`);
 - autofill on a fixture form, and the real extension's handoff in Chromium (`evidence/11-autofill-e2e.txt`);

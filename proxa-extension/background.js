@@ -149,7 +149,12 @@ export function cleanAsk(r) {
   return { provider: r.provider, model: p.models.includes(r.model) ? r.model : p.models[0], system: String(r.system ?? '').slice(0, 20000),
     user: String(r.user ?? '').slice(0, 200000), max_tokens: Math.min(Number(r.max_tokens) || 4000, 8000) };
 }
+// C13e: while the app is in local test mode (the seeded Replay model), no request reaches a real model from here.
+export const testModeError = synced => (synced?.testMode === true
+  ? 'Proxa is in test mode: it uses the Replay model, a seeded stand-in, so no real model is asked from here. To use your real models, open Proxa, Profile, Models, and click Use the real models.' : '');
 async function ask(req) {
+  const stop = testModeError(await get('synced'));
+  if (stop) throw new Error(stop);
   const { provider, model, system, user } = cleanAsk(req);
   return { text: (await native('ask', { provider, model, system, user })).text };
 }
@@ -243,7 +248,7 @@ export function cleanSync(p, app) {
     ...Object.fromEntries(BOOL_KEYS.filter(k => typeof c[k] === 'boolean').map(k => [k, c[k]])),
   };
   const account = { name: cap(p.account?.name, 200), email: cap(p.account?.email, 200) };
-  return { master: cleanFacts({ master: p.master }).master, criteria, bannedWords: cap(p.bannedWords, 2000), account, models: cleanPrefs(p.models), app: cap(app, 200), at: Date.now() };
+  return { master: cleanFacts({ master: p.master }).master, criteria, bannedWords: cap(p.bannedWords, 2000), account, models: cleanPrefs(p.models), testMode: p.testMode === true, app: cap(app, 200), at: Date.now() };
 }
 // One pending job at a time, gone after an hour: the side panel stages it, the app takes it at #/inbox.
 export const INBOX_MS = 3600e3;

@@ -274,3 +274,14 @@ Rerun on 2026-12-21 for C17e (log: `../63-e2e-c17e-store-id.txt`; tests red `../
 the install sets the manifest back to what connector 0.8.0 wrote (the unpacked extension only). Once Chromium starts
 the connector, the manifest allows the Chrome Web Store extension again, with its path unchanged. The installer run on
 the real 0.8.1 build: `../64-e2e-connector-0.8.1.txt`.
+
+## C13e: Test mode reaches the extension
+
+Run by Claude on 2026-12-21 with `test-mode-e2e.mjs` (log: `../72-e2e-c13e-test-mode.txt`; tests red
+`../71-red-test-mode-extension.txt`, green `../73-green-test-mode-extension.txt`), after the demo dry run
+(`../69-demo-dry-run.txt`, script `demo-dry-run.mjs`) found that in local test mode the side panel showed the real model
+and its Draft answers would have called it. The real app and the real unpacked extension in Chromium.
+
+| File | What it shows |
+|---|---|
+| e2e-91-sidepanel-test-mode.png | C13e: the side panel's account card in test mode: the Replay model, and Draft answers off |

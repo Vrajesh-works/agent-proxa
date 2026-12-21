@@ -66,7 +66,7 @@ async function syncExt() {
   const m = await getMaster();
   if (!m) return forgetExt();
   const s = await db.getSettings(), u = auth.current();
-  await bridge.call('sync', { master: m, criteria: await getCriteria(), bannedWords: s.bannedWords, account: { name: u?.name || '', email: u?.email || '' }, models: cleanPrefs(s.models) }, 5000).catch(() => {});
+  await bridge.call('sync', { master: m, criteria: await getCriteria(), bannedWords: s.bannedWords, account: { name: u?.name || '', email: u?.email || '' }, models: cleanPrefs(s.models), testMode: s.provider === 'replay' }, 5000).catch(() => {});
 }
 // C13d: what the user did in the side panel with a handoff (fill, draft, "I submitted it") joins that job's Agent
 // session; "I submitted it" also moves an approved job to Applied (C9c).
@@ -846,7 +846,7 @@ async function models() {
   ${shown.length ? `<div class="grid-2 md-grid">${shown.map(card).join('')}</div>` : `<div class="card">${empty('plug', 'No model connected', 'Connect Claude or ChatGPT. Proxa needs one to write resumes.')}</div>`}
   </div>`;
   $('#s-chk').onclick = () => models();
-  $('#md-replay') && ($('#md-replay').onclick = async () => { await db.kvSet('settings', { ...(await db.getSettings()), provider: c.replay ? 'local' : 'replay' }); await refreshConn(); renderTop(); models(); });
+  $('#md-replay') && ($('#md-replay').onclick = async () => { await db.kvSet('settings', { ...(await db.getSettings()), provider: c.replay ? 'local' : 'replay' }); syncExt(); await refreshConn(); renderTop(); models(); });
   $('#md-add') && ($('#md-add').onclick = () => { connectOpen = !connectOpen; models(); });
   $('#md-x') && ($('#md-x').onclick = () => { connectOpen = false; models(); });
   $$('[data-add]').forEach(b => b.onclick = async () => {

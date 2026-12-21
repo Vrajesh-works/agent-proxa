@@ -8,7 +8,7 @@ until he writes it.
 
 | Claim | How it was checked | Kind | Evidence |
 |---|---|---|---|
-| Every contract (C1 to C17) holds on its tests | Tests written and run red before the code, then green | Fixture | `packet/05-gates.md` G0; `evidence/65-green-store-id.txt` (190 of 190) |
+| Every contract (C1 to C17) holds on its tests | Tests written and run red before the code, then green | Fixture | `packet/05-gates.md` G0; `evidence/73-green-test-mode-extension.txt` (192 of 192) |
 | The loop stops on budget and state, not on the model's word | Contract tests and failure cases F19 to F22 | Fixture | `tests/core.test.js`, `evidence/37-eval-fixture-after-c14.txt` |
 | A never-list tool is refused even if allowed by mistake | Failure case F26 | Fixture | same |
 | An approval is void if the resume, master or job changed, or after 24 hours | Failure cases F23 to F25; E2E `e2e-09-voided.png` | Fixture | same, `evidence/e2e/README.md` |
@@ -32,9 +32,6 @@ until he writes it.
 - **Edge and Brave.** The installer registers them; only Chromium was driven.
 - **Tailoring quality with Codex CLI.** The held-out eval used Claude Sonnet only.
 - **Google sign-in on `http://localhost:8080`.** That origin is not yet added to the OAuth client; local runs use test mode.
-- **Test mode in the extension.** In local test mode the app uses the seeded Replay model, but the side panel shows
-  the user's real model and its Draft answers would call it (found in the demo dry run, `evidence/69-demo-dry-run.txt`;
-  not fixed).
 - **Security beyond the reviews listed.** No external review; the Google token's signature is not verified (no backend).
 
 ## Not claiming

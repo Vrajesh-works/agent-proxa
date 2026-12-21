@@ -274,6 +274,13 @@ same Agent session. Everything still runs on the user's computer, with the user'
   page op `applied` becomes `events`: the app appends each event as a step to that session (or the job's latest if it
   is gone), and `applied` events move the job to Applied as before. Nothing is inferred from a page; Proxa never
   submits.
+- **C13e. Test mode reaches the extension (added 2026-12-21):** in local test mode the app uses the seeded Replay model,
+  but the extension did not know: the side panel showed the user's real model and its Draft answers would have called
+  it (found in the demo dry run). Now `sync` also sends `testMode` (true while the app uses the Replay model; the
+  extension keeps only a real `true`), and the app syncs again when the test user switches between the Replay model and
+  the real models. While it is on, the side panel says Proxa is in test mode with the Replay model, a seeded stand-in,
+  instead of listing the real models, and the extension refuses every `ask` with that reason, so Draft answers never
+  reaches a real model from test mode. Fill is unchanged: it uses no model.
 
 ## C14. Jobs that filter like filters (draft 2026-12-20, before the code)
 
