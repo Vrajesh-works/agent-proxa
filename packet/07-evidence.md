@@ -52,7 +52,7 @@ row. "Claude ran" means Claude (Opus 5.5) ran the command in this repository dur
 | What | Status |
 |---|---|
 | Truthfulness labels for the held-out run (109 rows) | **Not done.** `eval/labels-heldout-2026-12-20T20-28-51.csv`, column `truthful_y_n` is blank |
-| Controlled failure: Vrajesh's guess, the run, and his review of the recovery | Guess written by Vrajesh and committed before the run (`a867b69`); both runs done 2026-12-21 (`controlled-failure/REVIEW.md`); **his review of the recovered resume: not done yet** |
+| Controlled failure: Vrajesh's guess, the run, and his review of the recovery | Guess written by Vrajesh and committed before the run (`a867b69`); both runs done 2026-12-21 (`controlled-failure/REVIEW.md`); he opened the recovered resume and approved it (`REVIEW.md`, `packet/vrajesh-answers-round2.txt`) |
 | Stranger run | Of the earlier version only, by Vrajesh's account (two people, one technical on a Mac, one non-technical): `STRANGER-RUN.md`. **Not done for this version** |
 | The recording | **Not done.** `DEMO.md` |
 | Vrajesh's own use of the hosted app and extension | Not recorded as evidence in this repository |

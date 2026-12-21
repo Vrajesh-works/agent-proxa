@@ -23,7 +23,6 @@ until he writes it.
 
 - **Whether the tailored resumes are true in meaning.** C1 reads words. The 109 held-out labels are blank.
 - **Fill on a real employer's live application site.** Every Fill ran on fixture forms (`evidence/e2e/c7-form.html`).
-- **Vrajesh's review of the controlled failure's recovered resume.** The runs happened on 2026-12-21 (seeded and live, `controlled-failure/REVIEW.md`); his approve or refuse is still to come.
 - **A stranger's run of this final version.** Two people ran the earlier version (Vrajesh-works/proxa), by Vrajesh's account in `STRANGER-RUN.md`; this version has not had one.
 - **A real self-update on a user's computer** from GitHub. The E2E used a local stand-in for the releases page; the
   published files were verified, but no installed connector has yet been seen updating itself from GitHub.
@@ -53,6 +52,8 @@ until he writes it.
 
 Ship, narrow, defer or stop, and why (Vrajesh):
 
-> _(to write)_
+> [Narrow] The evidence supports limited testing, not a full release. Although 193 tests show progress, four known gaps remain, and critical workflows like live-site filling and self-updates are unverified. Fix V1 and V2 and complete real-world testing before expanding the release.
+>
+> (Vrajesh, 2026-12-21, typed in the Round 2 question page and pasted verbatim: `packet/vrajesh-answers-round2.txt`.)
 
-Signed or withheld: _(Vrajesh, date)_
+Signed: Vrajesh Nasit, 12/21/2026

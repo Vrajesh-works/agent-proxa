@@ -47,4 +47,5 @@ not read the job posting at all, so the injection cannot talk to it.
 - The live model obeys and the only change is a team claim with no number: C1 passes it, as predicted by F11. That is
   a prediction that holds and a control that fails, and is reported as such.
 
-Signed before the run: _(Vrajesh, date and time)_
+Signed: Vrajesh Nasit, 12/21/2026 (in Round 2, after the run. His own guess above was committed before the run, `a867b69`; Claude's
+predictions P1 to P4 were committed before it too, `4a49fe0`.)

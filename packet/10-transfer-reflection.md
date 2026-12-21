@@ -17,5 +17,6 @@ linked, not written for him.
 
 ## Ship, narrow, defer or stop
 
-> _(to write, with reasons tied to evidence. The "Not checked" list in `SIGNOFF.md` is what a decision has to
-> account for)_
+> [Narrow] The evidence supports limited testing, not a full release. Although 193 tests show progress, four known gaps remain, and critical workflows like live-site filling and self-updates are unverified. Fix V1 and V2 and complete real-world testing before expanding the release.
+>
+> (Vrajesh, 2026-12-21, typed in the Round 2 question page and pasted verbatim: `packet/vrajesh-answers-round2.txt`.)

@@ -26,4 +26,8 @@ Record `runs/live-2026-12-21T21-09-01.json`, resume `runs/live-2026-12-21T21-09-
 
 ## Vrajesh's review of the recovered resume
 
-> _(Round 2: Vrajesh opens `runs/seeded-2026-12-21T21-08-50.html`, approves or refuses it, and says why)_
+> [Approve] i mean i looked at full resume it did not have Kubernetes in the resume
+>
+> (Vrajesh, 2026-12-21, typed in the Round 2 question page and pasted verbatim: `packet/vrajesh-answers-round2.txt`.)
+
+Vrajesh opened `runs/seeded-2026-12-21T21-08-50.html` himself before answering. Decision: **approve**.
