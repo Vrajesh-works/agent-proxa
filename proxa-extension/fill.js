@@ -239,14 +239,21 @@
   // [aria-hidden="true"], not display:none or visibility:hidden, and not moved off the page. A radio or file input often
   // hides only itself behind a styled label, so for those the input's own style is excused when every box around it is
   // shown; a radio then also needs one of its own labels shown (security review of 0769d5e: a visible fieldset around a
-  // hidden box is not proof).
+  // hidden box is not proof). A transparent box, or a zero-size box that clips, hides what is inside it (second review).
+  // Not done: requiring a shown label for a file input, since many forms open a hidden file input from a plain button.
   const boxShown = (el, from) => {
     if (el.closest('[hidden], [aria-hidden="true"]')) return false;
     if (from.checkVisibility && !from.checkVisibility({ visibilityProperty: true })) return false;
+    // Layout sizes exist only where the page is laid out (not in a test DOM): then a zero-size box that clips is hidden too.
+    const laidOut = document.documentElement.getBoundingClientRect().width > 0;
     for (let n = from; n && n.nodeType === 1; n = n.parentElement) {
       const st = getComputedStyle(n);
-      if (st.display === 'none' || st.visibility === 'hidden') return false;
+      if (st.display === 'none' || st.visibility === 'hidden' || st.opacity === '0') return false;
       if (/absolute|fixed/.test(st.position) && (parseFloat(st.left) < -999 || parseFloat(st.top) < -999)) return false;
+      if (laidOut && n !== el && /hidden|clip/.test(st.overflow + st.overflowX + st.overflowY) || laidOut && n !== el && st.clipPath && st.clipPath !== 'none') {
+        const r = n.getBoundingClientRect();
+        if (r.width < 2 || r.height < 2) return false;
+      }
     }
     const r = from.getBoundingClientRect();
     return !(r.width && (r.right <= 0 || r.bottom <= 0));

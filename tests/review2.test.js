@@ -115,6 +115,15 @@ test('C18d V4 a radio or file input inside a hidden box is never filled, even wi
   assert.equal(checked('sp1'), '', 'radios in a display:none box are left');
   assert.equal(checked('sp2'), 'no', 'a styled radio whose own label is shown is still filled');
 });
+test('C18d V4 a field inside a transparent box is never filled (second security review of the rule)', () => {
+  const w = page(`<form><div style="opacity:0"><label for="fn">First name</label><input id="fn"></div>
+    <div style="opacity:0"><input type="radio" name="sp3" id="s3n" value="no"><label for="s3n">No</label><input type="radio" name="sp3" id="s3y" value="yes"><label for="s3y">Yes</label></div>
+    <label for="em">Email</label><input id="em" type="email"></form>`);
+  w.proxaFill(REC, 'https://job-boards.greenhouse.io');
+  assert.equal(w.document.getElementById('fn').value, '');
+  assert.equal(w.document.querySelector('input[name="sp3"]:checked'), null);
+  assert.equal(w.document.getElementById('em').value, 'alex.rivera@example.com');
+});
 
 // ---- C18g (V7) ----
 test('C18g V7 re-reading a job drops its decision and unstages it; unstage does not wait for detection', () => {

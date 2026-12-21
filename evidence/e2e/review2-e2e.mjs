@@ -26,6 +26,8 @@ const FORM = `<!DOCTYPE html><html><head><title>Apply to Acme</title></head><bod
 <div style="display:none"><label for="sal">Desired salary</label><input id="sal"></div>
 <div style="position:absolute;left:-9999px"><label for="ln">Last name</label><input id="ln"></div>
 <div aria-hidden="true"><label for="vt">Are you a protected veteran?</label><select id="vt"><option>Select...</option><option>Yes</option><option>No</option></select></div>
+<div style="opacity:0"><label for="ph">Phone</label><input id="ph"></div>
+<div style="width:0;height:0;overflow:hidden"><label for="li">LinkedIn</label><input id="li"></div>
 <button type="submit">Submit application</button></form></body></html>`;
 
 const EXT = mkdtempSync(join(tmpdir(), 'proxa-ext-'));
@@ -108,13 +110,14 @@ try {
   const v = await form.evaluate(() => {
     const sel = id => { const s = document.getElementById(id); return s.options[s.selectedIndex].text; };
     return { fn: document.getElementById('fn').value, em: document.getElementById('em').value, auth: sel('auth'), sp: sel('sp'),
-      sal: document.getElementById('sal').value, ln: document.getElementById('ln').value, vt: sel('vt'), submitted: !!window.__submitted };
+      sal: document.getElementById('sal').value, ln: document.getElementById('ln').value, vt: sel('vt'), ph: document.getElementById('ph').value, li: document.getElementById('li').value, submitted: !!window.__submitted };
   });
   console.log('form values:', JSON.stringify(v));
   expect('visible contact fields filled', v.fn && v.em.includes('@'), v);
   expect('authorization-without-sponsorship question left for the user (V2)', v.auth === 'Select...', v.auth);
   expect('the plain sponsorship question answered from the Profile', v.sp === 'No', v.sp);
   expect('hidden salary, off-page last name and aria-hidden veteran fields untouched (V4)', v.sal === '' && v.ln === '' && v.vt === 'Select...', v);
+  expect('a transparent box and a zero-size clipped box are untouched (V4)', v.ph === '' && v.li === '', v);
   expect('the left question is named in the report', /authorized to work in the US without visa sponsorship/.test(report), report);
   expect('the form was not submitted', !v.submitted, v.submitted);
   await form.screenshot({ path: join(HERE, 'e2e-93-form-after-fill.png') });
