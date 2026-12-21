@@ -7,7 +7,9 @@ in from the repo. **The predictions, the judgments and the Gap Account are Vraje
 
 What will a fresh reviewer find in the finished system (web app, extension, connector, eval)? Where is it weakest?
 
-> _(to write before review 2 is started)_
+> Well Proxa is weakest right now at finding new match i think it currently has only some dashboards and job boards  that it can fetch/get jobs which makes it very less competitive platform to other
+>
+> (Vrajesh, 2026-12-21, typed in the Round 1 question page and pasted verbatim: `packet/vrajesh-answers-round1.txt`.) Written before review 2 was started.
 
 ## 2. Review 1 (core modules, 2026-12-20): what happened to each finding
 
@@ -17,15 +19,22 @@ fixes is `evidence/04-red-after-review-1.txt`, the green run after is `05-green-
 
 | Disposition | Findings |
 |---|---|
-| Fixed, with a regression test named after it | R1, R2, R6, R7, R8, R10, R11, R12, R15, R16, R17, R19, R21, R22, R23, R24, R25, R26, R27, R30, R34, R38, R40 |
+| Fixed, with a regression test named after it | R1, R2, R6, R7, R8, R10, R11, R12, R15, R16, R17, R19, R21, R22, R23, R24, R25, R26, R27, R30, R34, R38, R40, R41 (after Vrajesh's judgment below: test C1.8, `1fb7eef`) |
 | Fixed without a test of its own | R0 (the app now runs the tested core: `a052208`), R18 (the app prints the exact approved HTML and re-checks at click), R28 (covered by the R15 test: both ages checked), R29 (contract now names `read_job`), R39 (repair prompt wraps the previous output and the check report in data tags, angle brackets neutralized) |
 | Partly fixed | R3 (inflation qualifiers caught, test R3; a number moved to another noun is not: case F12), R20 (failed calls are logged with their error; arguments are not logged) |
-| Not fixed, left to the human gate | R4 (a term may move between employers), R5 (summary meaning), R9 (no cap on bullet count or length), R13 (an en-dash range in the master cannot be copied), R14 (a forged decision object in the user's own browser), R41 (bullet text may contain an email or URL) |
+| Not fixed, left to the human gate | R4 (a term may move between employers), R5 (summary meaning), R9 (no cap on bullet count or length), R13 (an en-dash range in the master cannot be copied), R14 (a forged decision object in the user's own browser) |
 | Test-gap findings not individually re-checked | R31, R32, R33, R35, R36, R37 (some are covered by later tests, for example R19 for R32 and R25 for R37; not verified one by one) |
 
 Vrajesh's judgment of each "not fixed" item (agree it can wait? why?):
 
-> _(to write)_
+> R41 email or URL inside a bullet (this must not happen).
+>
+> (Vrajesh, 2026-12-21, typed in the Round 1 question page and pasted verbatim: `packet/vrajesh-answers-round1.txt`.)
+
+The other five (R4, R5, R9, R13, R14) are left to the human gate; Vrajesh named only R41 as one that must be fixed.
+Because of this judgment R41 was fixed the same day, test first: C1 now fails a bullet or summary holding an email or
+web address, even one copied from the master (C1.8, `1fb7eef`; red `evidence/74-red-r41-contact.txt`, green
+`75-green-r41-contact.txt`).
 
 ## 3. Security review (automated, on each commit)
 
@@ -42,6 +51,8 @@ Vrajesh's judgment of each "not fixed" item (agree it can wait? why?):
 | S11 | Autofill (`de0df06`): the extension trusted any handoff from an allowed app origin, including `localhost:8080`, so another program serving on that port could stage a fake resume or contact details | The extension recomputes the PDF's SHA-256 and refuses a mismatch (test `pdfIntact`). The side panel shows the values Fill will enter and opens the exact PDF before the Fill click. **Partly fixed:** a page on an allowed origin can still stage a record. What limits it is the user seeing it before Fill and checking the form before Submit. Trusting `localhost:8080` stays a stated choice (S1), for local runs and the stranger run | `5adec51`, `background.js`, `sidepanel.js` |
 | S12 | Hosting (`2026-12-20`): the extension trusted the path `/agent-proxa/` on `vrajesh-works.github.io`, an origin shared by every Pages site of that account (four others), so any of them could script a same-origin frame of the app and drive the extension | That origin is never trusted: the extension accepts only `localhost:8080` and `proxafor.me`, a domain only this app uses (test S1). The github.io copy runs without the extension | `background.js`, `manifest.json` |
 
+| S13 | Sign-in (C16, `2026-12-20`): the web page received the sign-in code, so a script on a trusted app page could sign the user's model tool in to an attacker's account (login CSRF) | The sign-in link and code appear only in the extension's own tab; the page may open it, see how it ended and cancel; a signed-in tool is never signed in again (test first) | `eefec14`; red `evidence/50-red-signin-review.txt`, green `53-green-signin-review.txt`, E2E `51-e2e-c16-signin-review.txt` |
+
 S1 note: since C6 the page ops are `ping`, `claude`, `handoff` and `unstage` (`background.js` `PAGE_OPS`, test C6c).
 
 ## 4. Review 2 (finished system)
@@ -53,6 +64,9 @@ S1 note: since C6 the page ops are `ping`, `claude`, `handoff` and `unstage` (`b
 From `npm run eval` (`evidence/08-eval-fixture.txt`): F11 meaning change, F12 number rebound to another noun, F13
 lowercase tool not in the list, F17 a remote job in Estonia passes the US-only screen, F18 "Sr" without a dot passes
 the seniority screen. All five were marked as known gaps before the run.
+
+Update, 2026-12-21: F17 has been caught since C14 (`d1d98e1`). The fixture eval after C14
+(`evidence/37-eval-fixture-after-c14.txt`) shows 22 caught and 4 missed as known gaps: F11, F12, F13, F18.
 
 From the held-out live run (2026-12-20, `evidence/12-eval-live-heldout.txt`, details in `eval/README.md`): no case
 failed C1. 11 of 11 first drafts passed, with no repair. That is weak evidence about tailoring: 96 of the 98 bullets

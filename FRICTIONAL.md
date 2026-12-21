@@ -40,4 +40,6 @@ does not stand behind, and adds what only he knows (what he expected, what surpr
 
 ## Vrajesh's own notes
 
-> _(to write)_
+> I think many job platforms are now moving forward to if AI is filling the form or Human which is fine as current system is you know observed system, but still what it lacks ost important is finding new jobs, i might want to add a list past where i will just add job by searching from other platform and extension willl check if that job is good for me then it will create resume, other thing is sometimes happen is at it takes techincal skill as a barrier i mean if my most experience is in python does not mean java job is not good for me most of the time language is not important however some jobs like salesforce developer or sevicenow developer is also not the same job, so making sure it give right jobs, also i'm not pretty comfertable with bullet points it write it seems AI generated although i used this system and got interviews and assessment still i feel it lacks that
+>
+> (Vrajesh, 2026-12-21, typed in the Round 1 question page and pasted verbatim: `packet/vrajesh-answers-round1.txt`.)

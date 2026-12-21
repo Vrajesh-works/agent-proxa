@@ -5,13 +5,15 @@ linked, not written for him.
 
 ## What I will hand to an agent more readily
 
-> _(to write. Facts to draw on: contract-first runs for C1 to C17 in `packet/05-gates.md` G0; what reviews found that
-> the builder missed, `audit/review-1-core-2026-12-20.md` and the C16 sign-in review in `packet/07-evidence.md`)_
+> Finding jobs realted to me, well i think understanding JD more clearly and presenting myself for purticular job by creating tailor resume, and most important but very tedious task is to fill the job application and i think it is very good at it
+>
+> (Vrajesh, 2026-12-21, typed in the Round 1 question page and pasted verbatim: `packet/vrajesh-answers-round1.txt`.)
 
 ## What I will keep practicing myself
 
-> _(to write. Facts to draw on: the held-out result that looked like a pass but was copying, `eval/README.md`; the
-> labels still blank; the controlled failure)_
+> For Job Application, reviewing the resume, reviewing the job application and submitting it (*no AI will submit i will revie it before) and also networking most important (like i will ask AI to find most important person to find people for that job however networking like real connection building i will do myself)
+>
+> (Vrajesh, 2026-12-21, typed in the Round 1 question page and pasted verbatim: `packet/vrajesh-answers-round1.txt`.)
 
 ## Ship, narrow, defer or stop
 

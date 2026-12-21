@@ -8,7 +8,7 @@ until he writes it.
 
 | Claim | How it was checked | Kind | Evidence |
 |---|---|---|---|
-| Every contract (C1 to C17) holds on its tests | Tests written and run red before the code, then green | Fixture | `packet/05-gates.md` G0; `evidence/73-green-test-mode-extension.txt` (192 of 192) |
+| Every contract (C1 to C17) holds on its tests | Tests written and run red before the code, then green | Fixture | `packet/05-gates.md` G0; `evidence/75-green-r41-contact.txt` (193 of 193) |
 | The loop stops on budget and state, not on the model's word | Contract tests and failure cases F19 to F22 | Fixture | `tests/core.test.js`, `evidence/37-eval-fixture-after-c14.txt` |
 | A never-list tool is refused even if allowed by mistake | Failure case F26 | Fixture | same |
 | An approval is void if the resume, master or job changed, or after 24 hours | Failure cases F23 to F25; E2E `e2e-09-voided.png` | Fixture | same, `evidence/e2e/README.md` |
@@ -23,8 +23,8 @@ until he writes it.
 
 - **Whether the tailored resumes are true in meaning.** C1 reads words. The 109 held-out labels are blank.
 - **Fill on a real employer's live application site.** Every Fill ran on fixture forms (`evidence/e2e/c7-form.html`).
-- **The controlled failure.** Prepared and predicted, not run.
-- **A stranger's run** from the README on another machine.
+- **Vrajesh's review of the controlled failure's recovered resume.** The runs happened on 2026-12-21 (seeded and live, `controlled-failure/REVIEW.md`); his approve or refuse is still to come.
+- **A stranger's run of this final version.** Two people ran the earlier version (Vrajesh-works/proxa), by Vrajesh's account in `STRANGER-RUN.md`; this version has not had one.
 - **A real self-update on a user's computer** from GitHub. The E2E used a local stand-in for the releases page; the
   published files were verified, but no installed connector has yet been seen updating itself from GitHub.
 - **The Web Store build installed from the store.** The item is in review.

@@ -82,6 +82,8 @@ not by separate commits:
 | C15c old connectors out of date | `b13c142` | `54-red-connector-min.txt` | `56-green-connector-min.txt` |
 | C17 self-updating connector | `cdf4513` | `57-red-self-update.txt` | `61-green-self-update.txt` |
 | C17e store extension id | `153102d` | `62-red-store-id.txt` | `65-green-store-id.txt` |
+| C13e test mode reaches the extension | `a4575dc` | `71-red-test-mode-extension.txt` | `73-green-test-mode-extension.txt` |
+| C1.8 no email or web address in model text (R41, Vrajesh's call) | `1fb7eef` | `74-red-r41-contact.txt` | `75-green-r41-contact.txt` |
 
 ## G5 Sign in to a model (added 2026-12-21, contract C16)
 
