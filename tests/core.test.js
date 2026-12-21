@@ -56,6 +56,17 @@ test('C1.5 banned word fails', () => {
   const t = clone(GOOD); t.experience[0].bullets[1].text = 'Leveraged a cache to cut React page load time by 40%';
   assert.deepEqual(rules(t), ['banned-word']);
 });
+test('C1.8 R41 an email or web address in a bullet or the summary fails, even one copied from the master', () => {
+  const m = clone(MASTER); m.experience[0].bullets[0].text += ' (alex@example.com)';
+  const t = clone(GOOD); t.experience[0].bullets[0].text += ' (alex@example.com)';
+  assert.deepEqual(checkTailored(t, m, { bannedWords: BANNED }).problems.map(p => p.rule), ['contact']);
+  for (const s of ['See https://alexrivera.dev for demos', 'Demos at www.alexrivera.dev', 'Code at github.com/alexrivera']) {
+    const u = clone(GOOD); u.summary = s;
+    assert.ok(rules(u).includes('contact'), s);
+  }
+  const ok = clone(GOOD); ok.summary = 'Engineer who builds Node.js and Vue.js apps on ASP.NET';
+  assert.ok(!rules(ok).includes('contact'));
+});
 test('C1.6 invented skill fails', () => {
   const t = clone(GOOD); t.skills.push('Rust');
   assert.deepEqual(rules(t), ['new-skill']);

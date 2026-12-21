@@ -18,7 +18,8 @@ A tailored resume fails, with one problem per breach, when:
 4. any text contains an em or en dash (`dash`);
 5. any text contains a banned word (`banned-word`);
 6. a skill is listed that is not in the master's skills (`new-skill`);
-7. an experience or project id is not in the master (`unknown-entry`).
+7. an experience or project id is not in the master (`unknown-entry`);
+8. a bullet or the summary contains an email address or a web address (`contact`), even one the master holds. Contact details belong in the header, which comes from the profile, never in model-written text (review R41; Vrajesh decided 2026-12-21 that this "must not happen").
 
 It passes only when no problem is found. It is code, not a model call.
 

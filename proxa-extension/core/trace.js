@@ -68,6 +68,11 @@ const bannedList = words => String(words).split(',').map(w => w.trim().toLowerCa
   return [w, new RegExp(`\\b${reEsc(stem)}(e|es|ed|d|ing|s)?\\b`, 'i')];
 });
 
+// C1.8, review R41: contact details come from the profile header, never from model-written text, even when the master
+// bullet holds them. Domains are matched in lower case so terms such as Node.js or ASP.NET are not taken for addresses.
+const CONTACT = /[\w.+-]+@[\w-]+\.[\w.-]+|\bhttps?:\/\/\S+|\bwww\.\S+|\b[a-z0-9-]+\.(?:com|org|net|io|dev|ai|app|me|co|edu)(?:\/\S*)?(?![\w.])/;
+const contact = (text, where, add) => { const m = String(text || '').match(CONTACT); if (m) add('contact', where, m[0]); };
+
 export function checkTailored(t, master, { bannedWords = '' } = {}) {
   const problems = [];
   const add = (rule, where, detail) => problems.push({ rule, where, detail });
@@ -79,7 +84,7 @@ export function checkTailored(t, master, { bannedWords = '' } = {}) {
   const vocab = vocabOf(all);
   const banned = bannedList(bannedWords);
 
-  if (t.summary) checkText(t.summary, 'summary', all, vocab, banned, add);
+  if (t.summary) { checkText(t.summary, 'summary', all, vocab, banned, add); contact(t.summary, 'summary', add); }
   for (const [kind, list] of [['experience', master.experience || []], ['projects', master.projects || []]]) {
     for (const entry of t[kind] || []) {
       const src = list.find(e => e.id === entry?.id);
@@ -90,6 +95,7 @@ export function checkTailored(t, master, { bannedWords = '' } = {}) {
         const mb = (src.bullets || []).find(x => x.id === b?.src);
         if (!mb) { add('unknown-source', where, ''); continue; }
         checkText(b.text, where, mb.text, vocab, banned, add);
+        contact(b.text, where, add);
       }
     }
   }
