@@ -9,7 +9,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const VERSION = '0.8.0';
+const VERSION = '0.8.1';
 // Each call gets its own private folder (mkdtemp, owner-only) as its working folder, removed afterwards.
 const LOG = path.join(os.homedir(), '.proxa-connector.log');
 const log = m => { try { fs.appendFileSync(LOG, `${new Date().toISOString()} ${m}\n`); } catch {} };
@@ -269,8 +269,8 @@ const ops = {
 };
 
 // C15a: the program installs itself when the user opens it, and is the host when Chrome starts it.
-// The Proxa extension ids allowed to talk to it: the unpacked one (extension-id.json) and the Chrome Web Store one.
-const EXTENSION_IDS = ['hnlbigccpgofefkmdloohacoeoadjnck'];
+// The Proxa extension ids allowed to talk to it: the unpacked one and the Chrome Web Store one (extension-id.json).
+const EXTENSION_IDS = ['hnlbigccpgofefkmdloohacoeoadjnck', 'dkpfkjfckbebjflkdfmoidmlgdgbhpeg'];
 const HOST_NAME = 'com.proxa.connector';
 const BROWSERS = ['Google\\Chrome', 'Microsoft\\Edge', 'BraveSoftware\\Brave-Browser', 'Chromium'];
 function modeOf(args, sea) {
@@ -384,6 +384,21 @@ function maybeStartUpdate({ execPath = process.execPath, now = Date.now(), spawn
     return true;
   } catch (e) { log(`update start failed: ${e.message}`); return false; }
 }
+// C17e: an update replaces only the program, so the host brings the manifest beside it in step with its own id list.
+function syncManifest(dir) {
+  try {
+    if (!fs.existsSync(dir)) return false;
+    const { manifest } = setupPlan({ localAppData: path.dirname(path.dirname(dir)) });
+    const file = path.join(dir, `${HOST_NAME}.json`);
+    let cur = null;
+    try { cur = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* missing or unreadable: write it */ }
+    const want = { ...manifest, path: path.join(dir, EXE_NAME) };
+    if (cur && JSON.stringify(cur.allowed_origins) === JSON.stringify(want.allowed_origins)) return false;
+    fs.writeFileSync(file, JSON.stringify(cur ? { ...cur, allowed_origins: want.allowed_origins } : want, null, 2));
+    log(`manifest: allowed ${want.allowed_origins.length} extension ids`);
+    return true;
+  } catch (e) { log(`manifest sync failed: ${e.message}`); return false; }
+}
 function cleanupOld(dir) {
   try { for (const f of fs.readdirSync(dir)) if (f.toLowerCase().startsWith(`${EXE_NAME}.old`)) { try { fs.rmSync(path.join(dir, f), { force: true }); } catch { /* still running */ } } } catch { /* no folder */ }
 }
@@ -433,7 +448,7 @@ async function runUpdate({ dir, current = VERSION, key = UPDATE_KEY, base = proc
 }
 
 module.exports = { VERSION, RELEASES, UPDATE_KEY, installedDir, newer, releaseMessage, checkRelease, updateDue, markChecked,
-  maybeStartUpdate, cleanupOld, runUpdate, _fs: fs,
+  maybeStartUpdate, cleanupOld, syncManifest, runUpdate, _fs: fs,
   MODELS, CODEX_OFF, argsFor, promptFor, pickBin, quoteWin, ops, EXTENSION_IDS, modeOf, setupPlan,
   signinArgs, safeLink, cleanCode, readPrompt, lastWords, signinEvents };
 
@@ -472,7 +487,7 @@ if (require.main === module || isSea()) {
   const mode = modeOf(process.argv.slice(2), isSea());
   if (mode === 'host') {
     const dir = installedDir(process.execPath);
-    if (dir) { cleanupOld(dir); maybeStartUpdate(); }
+    if (dir) { cleanupOld(dir); syncManifest(dir); maybeStartUpdate(); }
     serve();
   } else if (mode === 'update') {
     const dir = installedDir(process.execPath);

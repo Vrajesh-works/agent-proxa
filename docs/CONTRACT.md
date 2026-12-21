@@ -393,3 +393,9 @@ a program, so the first install stays one download (C15); every later version ar
   connector 0.8.0 is the first that updates itself, `CONNECTOR_MIN` becomes 0.8.0, so an older connector shows the
   Download button once more (C15c) and never again after that. The privacy page says the connector checks GitHub for
   updates.
+- **C17e. New extension ids arrive with an update (connector 0.8.1):** the host manifest beside the program lists the
+  extension ids allowed to start it, and an update replaces only the program. So each time Chrome starts the installed
+  program it rewrites that manifest when its allowed ids differ from the program's own list, and leaves it alone
+  otherwise. The Chrome Web Store id (`dkpfkjfckbebjflkdfmoidmlgdgbhpeg`, item submitted 2026-12-21) is in that list
+  and in `extension-id.json` (`store`), which install.ps1 and install.sh read, so every install trusts the unpacked
+  extension and the store one.

@@ -97,9 +97,13 @@ Privacy policy URL: `https://proxafor.me/privacy.html`
 
 1. Register at https://chrome.google.com/webstore/devconsole (one-time $5 fee) and verify the contact email.
 2. New item: upload `dist/proxa-extension-<version>.zip`, then fill the two tabs above.
-3. Copy the item id from the dashboard URL (32 letters a to p). Before submitting for review, send it so it can be:
-   - added to `EXTENSION_IDS` in [proxa-connector/host.js](../../proxa-connector/host.js), then a new
-     `connector-v*` tag releases a connector that trusts the store install;
-   - set as `EXTENSION_STORE_URL` in [proxa-web/js/config.js](../../proxa-web/js/config.js)
-     (`https://chromewebstore.google.com/detail/<item id>`), which turns the setup step into an Add to Chrome button.
+3. Copy the item id from the dashboard URL (32 letters a to p). It goes into `EXTENSION_IDS` in
+   [proxa-connector/host.js](../../proxa-connector/host.js) and `store` in
+   [proxa-connector/extension-id.json](../../proxa-connector/extension-id.json), then a new `connector-v*` tag
+   releases a connector that trusts the store install; installed connectors pick it up with their next update (C17e).
 4. Submit for review. Review usually takes a few days; native messaging and broad optional host access can make it longer.
+5. Once the listing is public, set `EXTENSION_STORE_URL` in [proxa-web/js/config.js](../../proxa-web/js/config.js)
+   (`https://chromewebstore.google.com/detail/<item id>`), which turns the setup step into an Add to Chrome button.
+   Before that the link would open a page that does not exist yet.
+
+Status: item `dkpfkjfckbebjflkdfmoidmlgdgbhpeg` submitted for review on 2026-12-21; connector 0.8.1 trusts it.

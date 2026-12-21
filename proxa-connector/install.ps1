@@ -4,7 +4,7 @@
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $name = 'com.proxa.connector'
-$extId = (Get-Content (Join-Path $here 'extension-id.json') -Raw | ConvertFrom-Json).id
+$ids = Get-Content (Join-Path $here 'extension-id.json') -Raw | ConvertFrom-Json  # the unpacked id and the Chrome Web Store id (store)
 
 $node = @("$env:ProgramFiles\nodejs\node.exe", "C:\nvm4w\nodejs\node.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $node) { $node = (Get-Command node.exe -All -ErrorAction SilentlyContinue | Where-Object { $_.Source -notmatch '\\.aside\\' } | Select-Object -First 1).Source }
@@ -18,7 +18,7 @@ $manifest = [ordered]@{
   description = 'Proxa Connector: lets the Proxa extension use your own Claude Code or Codex CLI sign-in'
   path = $bat
   type = 'stdio'
-  allowed_origins = @("chrome-extension://$extId/")
+  allowed_origins = @("chrome-extension://$($ids.id)/", "chrome-extension://$($ids.store)/")
 }
 $mf = Join-Path $here "$name.json"
 $manifest | ConvertTo-Json | Set-Content -Encoding UTF8 $mf

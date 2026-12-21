@@ -1,14 +1,17 @@
 // C17 E2E: the connector updates itself. Real programs, real install, the real extension in Chromium.
-// Flow: build connector 0.8.0 and 0.8.1 from this repo's host.js -> install 0.8.0 as a user does (open it) -> Chromium
-// starts it through the extension -> it finds 0.8.1 in the "latest release", checks the signature and the SHA-256,
-// swaps itself -> the next start is 0.8.1, with no click -> a later release signed with another key is refused.
+// Flow: build this repo's connector (CUR) and a copy one patch newer (NEXT) -> install CUR as a user does (open it) ->
+// Chromium starts it through the extension -> it finds NEXT in the "latest release", checks the signature and the
+// SHA-256, swaps itself -> the next start is NEXT, with no click, and its manifest allows the Web Store extension too
+// (C17e) -> a later release signed with another key is refused.
 //
 // Test shims, all outside the code under test:
 // 1. Both programs are built from a copy of host.js whose UPDATE_KEY is a test key made here (the real private key is
-//    only in the repository secret), and the second copy says VERSION 0.8.1.
+//    only in the repository secret), and the second copy says VERSION NEXT.
 // 2. A local web server plays the GitHub releases page (PROXA_UPDATE_BASE); the paths are the real ones.
 // 3. LOCALAPPDATA points at a temporary folder, and the four browser registry keys are read first and put back exactly.
 // 4. To make a second check due without waiting 6 hours, the script moves the time in update.json back.
+// 5. After the install, the manifest is set back to what connector 0.8.0 wrote (the unpacked extension only), to see
+//    the update bring in the Web Store id.
 // Screenshots never show an email.
 //
 // Run: npm run serve (port 8080), then
@@ -46,12 +49,13 @@ async function until(what, fn, ms = 90000) {
 const WORK = mkdtempSync(join(tmpdir(), 'proxa-selfupd-'));
 const test = generateKeyPairSync('ec', { namedCurve: 'secp384r1' }), other = generateKeyPairSync('ec', { namedCurve: 'secp384r1' });
 const testKey = test.publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
+const CUR = host.VERSION, NEXT = CUR.replace(/\d+$/, n => +n + 1), LATER = NEXT.replace(/\d+$/, n => +n + 1);
 const src = readFileSync(join(ROOT, 'proxa-connector/host.js'), 'utf8');
-if (!src.includes(`const VERSION = '${host.VERSION}';`) || !src.includes(`const UPDATE_KEY = '${host.UPDATE_KEY}';`)) throw new Error('host.js changed shape');
+if (!src.includes(`const VERSION = '${CUR}';`) || !src.includes(`const UPDATE_KEY = '${host.UPDATE_KEY}';`)) throw new Error('host.js changed shape');
 const programs = {};
-for (const v of [host.VERSION, '0.8.1']) {
+for (const v of [CUR, NEXT]) {
   const main = join(WORK, `host-${v}.js`), out = join(WORK, `ProxaConnector-${v}.exe`);
-  writeFileSync(main, src.replace(`const VERSION = '${host.VERSION}';`, `const VERSION = '${v}';`).replace(`const UPDATE_KEY = '${host.UPDATE_KEY}';`, `const UPDATE_KEY = '${testKey}';`));
+  writeFileSync(main, src.replace(`const VERSION = '${CUR}';`, `const VERSION = '${v}';`).replace(`const UPDATE_KEY = '${host.UPDATE_KEY}';`, `const UPDATE_KEY = '${testKey}';`));
   execFileSync(process.execPath, [join(ROOT, 'scripts/build-connector.mjs'), '--main', main, '--out', out], { stdio: 'ignore', timeout: 300000 });
   programs[v] = out;
 }
@@ -62,8 +66,8 @@ const release = (version, file, key = test.privateKey) => {
 };
 
 // ---- Shim 2: the releases page ----
-let latest = release('0.8.1', programs['0.8.1']);
-const assets = { '/releases/download/connector-v0.8.1/ProxaConnector.exe': programs['0.8.1'], '/releases/download/connector-v0.8.2/ProxaConnector.exe': programs['0.8.1'] };
+let latest = release(NEXT, programs[NEXT]);
+const assets = { [`/releases/download/connector-v${NEXT}/ProxaConnector.exe`]: programs[NEXT], [`/releases/download/connector-v${LATER}/ProxaConnector.exe`]: programs[NEXT] };
 const hits = [];
 const server = createServer((req, res) => {
   hits.push(req.url);
@@ -80,11 +84,16 @@ const DIR = join(LOCAL, 'Proxa', 'Connector'), INSTALLED = join(DIR, 'proxa-conn
 const record = () => { try { return JSON.parse(readFileSync(join(DIR, 'update.json'), 'utf8')); } catch { return null; } };
 let ctx;
 try {
-  // ---- The user opens connector 0.8.0 once ----
-  const out = execFileSync(programs[host.VERSION], [], { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 120000 });
-  expect(`the installer of ${host.VERSION} says it keeps itself up to date`, /keeps itself up to date/.test(out), out);
-  expect('it installed into LocalAppData\\Proxa\\Connector', existsSync(INSTALLED) && sha(INSTALLED) === sha(programs[host.VERSION]), INSTALLED);
+  // ---- The user opens connector CUR once ----
+  const out = execFileSync(programs[CUR], [], { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 120000 });
+  expect(`the installer of ${CUR} says it keeps itself up to date`, /keeps itself up to date/.test(out), out);
+  expect('it installed into LocalAppData\\Proxa\\Connector', existsSync(INSTALLED) && sha(INSTALLED) === sha(programs[CUR]), INSTALLED);
   expect('installing is not a check: nothing asked the releases page yet', hits.length === 0, hits);
+  const MANIFEST = join(DIR, 'com.proxa.connector.json'), STORE = 'chrome-extension://dkpfkjfckbebjflkdfmoidmlgdgbhpeg/';
+  const origins = () => JSON.parse(readFileSync(MANIFEST, 'utf8')).allowed_origins;
+  expect('a fresh install already allows the unpacked extension and the Web Store one', origins().length === 2 && origins().includes(STORE), origins());
+  const m0 = JSON.parse(readFileSync(MANIFEST, 'utf8'));   // shim 5
+  writeFileSync(MANIFEST, JSON.stringify({ ...m0, allowed_origins: m0.allowed_origins.filter(o => o !== STORE) }, null, 2));
 
   // ---- Chromium starts it through the real extension ----
   const EXT = mkdtempSync(join(tmpdir(), 'proxa-ext-'));
@@ -99,18 +108,19 @@ try {
   const status = () => sw.evaluate(() => new Promise(res => chrome.runtime.sendNativeMessage('com.proxa.connector', { op: 'status', payload: {} }, r => res(r || { error: chrome.runtime.lastError?.message }))));
   const t0 = Date.now();
   const st1 = await status();
-  expect(`the first start answers at once as ${host.VERSION}: the check does not delay it`, st1?.ok && st1.data.connector === host.VERSION, { ok: st1?.ok, connector: st1?.data?.connector, error: st1?.error });
+  expect(`the first start answers at once as ${CUR}: the check does not delay it`, st1?.ok && st1.data.connector === CUR, { ok: st1?.ok, connector: st1?.data?.connector, error: st1?.error });
   log(`  first answer in ${Date.now() - t0} ms`);
 
-  const swapped = await until('swap', () => existsSync(INSTALLED) && sha(INSTALLED) === sha(programs['0.8.1']) && record()?.result === 'updated 0.8.1');
-  expect('a hidden copy found 0.8.1, checked it and swapped it in, with no click', !!swapped, { record: record(), files: readdirSync(DIR) });
-  expect('it read latest.json, then that version\'s own program', hits.join(' ') === '/releases/latest/download/latest.json /releases/download/connector-v0.8.1/ProxaConnector.exe', hits);
+  const swapped = await until('swap', () => existsSync(INSTALLED) && sha(INSTALLED) === sha(programs[NEXT]) && record()?.result === `updated ${NEXT}`);
+  expect(`a hidden copy found ${NEXT}, checked it and swapped it in, with no click`, !!swapped, { record: record(), files: readdirSync(DIR) });
+  expect('it read latest.json, then that version\'s own program', hits.join(' ') === `/releases/latest/download/latest.json /releases/download/connector-v${NEXT}/ProxaConnector.exe`, hits);
   expect('no update file is left half written', !existsSync(`${INSTALLED}.new`) && !existsSync(join(DIR, 'update.lock')), readdirSync(DIR));
 
   const st2 = await status();
-  expect('the next start is 0.8.1', st2?.ok && st2.data.connector === '0.8.1', { ok: st2?.ok, connector: st2?.data?.connector, error: st2?.error });
+  expect(`the next start is ${NEXT}`, st2?.ok && st2.data.connector === NEXT, { ok: st2?.ok, connector: st2?.data?.connector, error: st2?.error });
   await sleep(1500);
   expect('and it does not check again within 6 hours', hits.length === 2, hits);
+  expect('the started connector put the Web Store extension back in its manifest, keeping its path (C17e)', origins().includes(STORE) && origins().length === 2 && JSON.parse(readFileSync(MANIFEST, 'utf8')).path === INSTALLED, origins());
   const cleaned = await until('cleanup', async () => { await status(); return !readdirSync(DIR).some(f => f.includes('.old')); }, 20000);
   expect('the old program it moved aside is removed once nothing runs it', !!cleaned, readdirSync(DIR));
 
@@ -127,7 +137,7 @@ try {
   await app.screenshot({ path: join(HERE, 'e2e-90-models-after-self-update.png') });
 
   // ---- A release signed with another key is refused ----
-  latest = release('0.8.2', programs['0.8.1'], other.privateKey);
+  latest = release(LATER, programs[NEXT], other.privateKey);
   const before = sha(INSTALLED), n = hits.length;
   writeFileSync(join(DIR, 'update.json'), JSON.stringify({ checked: new Date(Date.now() - 7 * 3600e3).toISOString(), result: 'current' })); // shim 4
   await status();
@@ -135,10 +145,10 @@ try {
   expect('a later release signed with another key is refused', !!refused, record());
   expect('without downloading its program, and the installed one is unchanged', hits.slice(n).join(' ') === '/releases/latest/download/latest.json' && sha(INSTALLED) === before, hits.slice(n));
   const st3 = await status();
-  expect('the connector still answers as 0.8.1', st3?.ok && st3.data.connector === '0.8.1', st3?.data?.connector);
-  const logLines = readFileSync(join(process.env.USERPROFILE, '.proxa-connector.log'), 'utf8').trim().split('\n').filter(l => /update /.test(l)).slice(-2);
+  expect(`the connector still answers as ${NEXT}`, st3?.ok && st3.data.connector === NEXT, st3?.data?.connector);
+  const logLines = readFileSync(join(process.env.USERPROFILE, '.proxa-connector.log'), 'utf8').trim().split('\n').filter(l => / update /.test(l)).slice(-2);
   log('connector log:\n' + logLines.map(l => `  | ${redact(l)}`).join('\n'));
-  expect('each outcome is one line in the connector log', /update 0\.8\.0: updated to 0\.8\.1/.test(logLines.join('\n')) && /update 0\.8\.1: refused \(The release signature is not valid\)/.test(logLines.join('\n')), logLines);
+  expect('each outcome is one line in the connector log', logLines.join('\n').includes(`update ${CUR}: updated to ${NEXT}`) && logLines.join('\n').includes(`update ${NEXT}: refused (The release signature is not valid)`), logLines);
 
   const errs = [];
   app.on('pageerror', e => errs.push(e.message));

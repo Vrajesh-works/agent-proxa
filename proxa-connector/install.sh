@@ -4,12 +4,13 @@ set -e
 HERE="$(cd "$(dirname "$0")" && pwd)"
 NAME=com.proxa.connector
 NODE=$(command -v node) || { echo "Node.js is required (https://nodejs.org)"; exit 1; }
-EXT_ID=$("$NODE" -e "console.log(require('$HERE/extension-id.json').id)")
+# The unpacked extension's id and the Chrome Web Store one (store).
+ORIGINS=$("$NODE" -e "const j=require('$HERE/extension-id.json');console.log([j.id,j.store].map(i=>JSON.stringify('chrome-extension://'+i+'/')).join(','))")
 printf '#!/bin/sh\nexec "%s" "%s/host.js" "$@"\n' "$NODE" "$HERE" > "$HERE/host.sh"
 chmod +x "$HERE/host.sh"
 put() {
   mkdir -p "$1"
-  printf '{"name":"%s","description":"Proxa Connector","path":"%s/host.sh","type":"stdio","allowed_origins":["chrome-extension://%s/"]}\n' "$NAME" "$HERE" "$EXT_ID" > "$1/$NAME.json"
+  printf '{"name":"%s","description":"Proxa Connector","path":"%s/host.sh","type":"stdio","allowed_origins":[%s]}\n' "$NAME" "$HERE" "$ORIGINS" > "$1/$NAME.json"
 }
 if [ "$(uname)" = "Darwin" ]; then
   A="$HOME/Library/Application Support"

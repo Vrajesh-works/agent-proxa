@@ -13,6 +13,12 @@ const devId = JSON.parse(readFileSync(new URL('../proxa-connector/extension-id.j
 test('C15a the connector knows the Proxa extension ids, and only those', () => {
   assert.ok(host.EXTENSION_IDS.includes(devId), 'the unpacked id from extension-id.json');
   for (const id of host.EXTENSION_IDS) assert.match(id, /^[a-p]{32}$/);
+  const ids = JSON.parse(readFileSync(new URL('../proxa-connector/extension-id.json', import.meta.url), 'utf8'));
+  assert.equal(ids.store, 'dkpfkjfckbebjflkdfmoidmlgdgbhpeg', 'C17e the Chrome Web Store item id');
+  assert.deepEqual(host.EXTENSION_IDS, [devId, ids.store], 'C17e the unpacked extension and the store one');
+  for (const f of ['install.ps1', 'install.sh']) {
+    assert.match(readFileSync(new URL(`../proxa-connector/${f}`, import.meta.url), 'utf8'), /store/, `C17e ${f} allows the store id too`);
+  }
 });
 
 test('C15a started by Chrome it is the host; opened by the user it installs; --uninstall removes', () => {

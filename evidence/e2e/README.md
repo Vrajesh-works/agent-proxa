@@ -268,3 +268,9 @@ Found while building it, and fixed before the commit that added it: the unit tes
 the real `~/.proxa-connector.log` (the test now gets its own home folder); the first key was Ed25519, replaced before
 anything depended on it by ECDSA P-384, the curve current US guidance names until post-quantum signatures are
 available in Node.
+
+Rerun on 2026-12-21 for C17e (log: `../63-e2e-c17e-store-id.txt`; tests red `../62-red-store-id.txt`, green
+`../65-green-store-id.txt`): the script now builds this repo's connector (0.8.1) and a copy one patch newer, and after
+the install sets the manifest back to what connector 0.8.0 wrote (the unpacked extension only). Once Chromium starts
+the connector, the manifest allows the Chrome Web Store extension again, with its path unchanged. The installer run on
+the real 0.8.1 build: `../64-e2e-connector-0.8.1.txt`.

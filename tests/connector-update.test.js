@@ -252,3 +252,20 @@ test('C17d the installer says it keeps itself up to date; the privacy page says 
   assert.match(src, /keeps itself up to date/);
   assert.match(readFileSync(join(ROOT, 'proxa-web/privacy.html'), 'utf8'), /checks GitHub for a newer version/);
 });
+
+test('C17e the host keeps its manifest\'s allowed ids in step with its own list, so a new id arrives with an update', () => {
+  const local = mkdtempSync(join(tmpdir(), 'proxa-local-'));
+  try {
+    const plan = host.setupPlan({ localAppData: local });
+    const dir = join(local, 'Proxa', 'Connector');
+    host._fs.mkdirSync(dir, { recursive: true });
+    const old = { ...plan.manifest, allowed_origins: ['chrome-extension://hnlbigccpgofefkmdloohacoeoadjnck/'] };
+    writeFileSync(join(dir, 'com.proxa.connector.json'), JSON.stringify(old, null, 2));
+    assert.equal(host.syncManifest(dir), true, 'an older list is rewritten');
+    const now = JSON.parse(readFileSync(join(dir, 'com.proxa.connector.json'), 'utf8'));
+    assert.deepEqual(now.allowed_origins, host.EXTENSION_IDS.map(id => `chrome-extension://${id}/`));
+    assert.equal(now.path, plan.exe.replace(plan.dir, dir), 'and still runs the installed program');
+    assert.equal(host.syncManifest(dir), false, 'the same list is left alone');
+    assert.equal(host.syncManifest(join(local, 'nowhere')), false, 'no folder: nothing to do, and no error');
+  } finally { rmSync(local, { recursive: true, force: true }); }
+});

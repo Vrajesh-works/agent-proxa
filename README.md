@@ -148,7 +148,7 @@ nothing. **Download CSV** exports the list.
 ## Status, 2026-12-20
 
 What ran:
-- the tests, 189 of 189;
+- the tests, 190 of 190;
 - the fixture eval: 26 cases, 21 caught, 5 known gaps missed;
 - a Playwright E2E run of the whole pipeline in local test mode (`evidence/28-e2e-c12.txt`);
 - autofill on a fixture form, and the real extension's handoff in Chromium (`evidence/11-autofill-e2e.txt`);
@@ -173,7 +173,8 @@ What ran:
   does, Chromium starts it through the extension, it finds 0.8.1 on a local stand-in for the releases page, checks the
   signature and the SHA-256 and swaps itself with no click; the next start is 0.8.1, it does not check again within 6
   hours, and a later release signed with another key is refused without downloading it
-  (`evidence/58-e2e-c17-self-update.txt`);
+  (`evidence/58-e2e-c17-self-update.txt`); rerun on 0.8.1, where the updated connector also puts the Chrome Web Store
+  extension back into a manifest that allowed only the unpacked one (`evidence/63-e2e-c17e-store-id.txt`);
 - one dev-split live call through the connector.
 
 Not run yet, each recorded in its own file once it runs:
