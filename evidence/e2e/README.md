@@ -92,7 +92,7 @@ Defects found while taking these, and fixed before the commit that added them:
 
 Seen and not fixed (recorded for the evaluation): "Remote - Estonia" passed the US-only screen, the same gap as "Belgrade, Serbia" in the eval snapshot. Fixed later in C14 (eval case F17 now caught).
 
-Agent feed (C10), run by Claude on 2026-12-20 with `feed-e2e.mjs` (log: `../24-e2e-c10.txt`; the script was removed in C14, when the Feed page it drove had been replaced by Jobs in C12; `jobs-e2e.mjs` covers the page now). The demo account; the Lever and Ashby
+Agent feed (C10), run by Claude on 2026-12-20 with the feed E2E script (log: `../24-e2e-c10.txt`; the script was removed in C14, when the Feed page it drove had been replaced by Jobs in C12; `jobs-e2e.mjs` covers the page now). The demo account; the Lever and Ashby
 answers for two fictional companies (Acme Labs, Globex) are invented in the script and served by Chromium's request routing, so no
 real board is read. One senior title and one clearance posting are in the answers and must not appear.
 

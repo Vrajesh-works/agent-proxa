@@ -61,6 +61,36 @@ Added on 2026-12-20, after Vrajesh decided the extension should fill application
 | Autofill code written until the tests passed; `sameForm` rule added with its test first | `de0df06` | `evidence/10-green-c6.txt`, `evidence/11-autofill-e2e.txt` |
 | Security review of `de0df06`: PDF integrity check, test first | `5adec51` | `tests/extension.test.js` (`pdfIntact`) |
 
+From C7 on, each feature's contract section and tests were written first and run red (saved before any of its code
+existed), then the code; contract, tests and code landed in one commit, so the order is shown by the saved red run,
+not by separate commits:
+
+| Contract | Commit | Red before code | Green |
+|---|---|---|---|
+| C7 autofill everywhere | `2742b7f` | `evidence/13-red-before-c7.txt` | `14-green-c7.txt` |
+| C8 job page panel | `04a62eb` | `16-red-before-c8.txt` | `17-green-c8.txt` |
+| C9 tracker | `791171d` | `19-red-before-c9.txt` | `20-green-c9.txt` |
+| C10 agent feed | `92c41ef` | `22-red-before-c10.txt` | `23-green-c10.txt` |
+| C11, C12 five tabs, Google sign-in only | `8206d68` | `25-red-before-c11.txt`, `26-red-before-c12.txt` | `27-green-c11-c12.txt` |
+| C13 any local model | `0d78bb7` | `29-red-before-c13.txt` | `30-green-c13.txt` |
+| Gemini refused until locked down | `4d94dc9` | `32-red-gemini-soon.txt` | `34-green-gemini-soon.txt` |
+| C14 Jobs filters | `d1d98e1` | `35-red-before-c14.txt` | `38-green-c14.txt` |
+| C15 one-click connector, store package | `025c62c` | `39-red-before-c15.txt` | `41-green-c15.txt` |
+| C15a unknown arguments never install | `52c7e92` | `42-red-connector-args.txt` | `44-green-connector-args.txt` |
+| C16 sign in from Proxa | `72dba1c` | `45-red-before-c16.txt` | `49-green-c16.txt` |
+| C16 security review fix | `eefec14` | `50-red-signin-review.txt` | `53-green-signin-review.txt` |
+| C15c old connectors out of date | `b13c142` | `54-red-connector-min.txt` | `56-green-connector-min.txt` |
+| C17 self-updating connector | `cdf4513` | `57-red-self-update.txt` | `61-green-self-update.txt` |
+| C17e store extension id | `153102d` | `62-red-store-id.txt` | `65-green-store-id.txt` |
+
+## G5 Sign in to a model (added 2026-12-21, contract C16)
+
+The user clicks **Sign in with Claude** or **Sign in with ChatGPT** on Profile, Models. The connector starts the tool's
+own sign-in; the link and one-time code appear only in the extension's own sign-in tab, and the user approves on
+Anthropic's or OpenAI's own page. That approval is the gate: Proxa cannot finish it. A security review of the first
+version found the web page could see the code and so let a script on the page sign the tool in to an attacker's
+account; since `eefec14` the page sees only the state, and a tool that is already signed in is refused.
+
 ## Sign-off
 
 The decision to ship, narrow, defer or stop, and its reasoning, is Vrajesh's: `SIGNOFF.md` and

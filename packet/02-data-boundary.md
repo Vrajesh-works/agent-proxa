@@ -46,3 +46,22 @@ filled or submitted.
   profile can read its data. (`auth.js` header comment.)
 - Data is not encrypted at rest beyond what the browser and operating system do.
 - There is no export or backup; clearing site data loses the master and decisions (premortem item 10).
+
+## Addendum: C12 to C17, 2026-12-21
+
+Drafted by Claude (Opus 5.5) from the code after Vrajesh's decisions of 2026-12-20 and 2026-12-21 (five tabs, any local
+model, sign-in from Proxa, the one-click and self-updating connector, the Chrome Web Store). Rows above still hold
+except where a row here replaces them.
+
+| Data | Kind | Where it is kept | Leaves the computer to | Kept until | Code |
+|---|---|---|---|---|---|
+| Sign-in (C12) | Personal | As above. The demo account was removed; the only other account is **local test mode** (`?e2e=1`, only on `http://localhost`): a synthetic Test User and the Replay model, labeled on every screen | Nobody | As above | `auth.js`, `app.js` |
+| Model requests (C13) | Personal (master, answers) and public (job text) | Not kept by the connector | The provider of the model the user picked: Anthropic (Claude Code) or OpenAI (Codex CLI, ChatGPT), under the user's own account. If the default model's call fails, the same request goes once to the backup, which may be the other provider. Gemini CLI is refused | The provider's own terms | `core/models.js`, `proxa-extension/background.js`, `proxa-connector/host.js` `ask` |
+| Model sign-in (C16) | Authentication, held by the tool, not by Proxa | The tool's own usual place (Claude Code's or Codex CLI's config folder); Proxa stores nothing of it | The user signs in on Anthropic's or OpenAI's own page. The sign-in link and one-time code exist only in the connector and the extension's own sign-in tab, which web pages cannot read | The tool's own sign-out | `host.js` `startSignin`, `background.js` `signinOp`, `signin.html` |
+| Connector update check (C17) | Operational | `update.json` beside the program (time and result of the last check) | github.com: a plain HTTPS request for `latest.json` at most every 6 hours, then that version's program if it is newer. No user data is sent; GitHub sees the computer's IP address | Next check; removed by `--uninstall` | `host.js` `maybeStartUpdate`, `runUpdate` |
+| Connector log | Operational, can hold model tool error text | `~/.proxa-connector.log` | Nobody | Until the user deletes it (no rotation) | `host.js` `log` |
+| Job search (C14) | Public | Browser IndexedDB (results and the career-page list in Settings) | The job boards' public APIs, read only | Delete all data | `finder.js` |
+| Web Store listing (C15d) | Disclosure | Google's dashboard | Google | The listing | `docs/webstore/README.md` (matches `proxa-web/privacy.html`) |
+
+Changed since the first version: the connector now also writes its own update record and, on each start, its host
+manifest (C17e). The privacy page states the update check (`proxa-web/privacy.html`, updated 2026-12-21).

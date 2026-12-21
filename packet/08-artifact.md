@@ -5,7 +5,7 @@ Drafted by Claude (Opus 5.5) on 2026-12-20; Vrajesh reviews it.
 **The artifact is Proxa:** the web app (`proxa-web/`), the Chrome extension (`proxa-extension/`) and the local
 connector (`proxa-connector/`), in this repository.
 
-- How to run it from a fresh clone, with and without Claude: [README](../README.md#run-it-5-minutes-no-claude-needed)
+- How to run it from a fresh clone, with and without Claude: [README](../README.md#run-it-locally)
 - Hosted copy (static, GitHub Pages): https://proxafor.me/ (repository: https://github.com/Vrajesh-works/agent-proxa). The old address https://vrajesh-works.github.io/agent-proxa/ redirects there; the extension never trusts that shared origin (S12 in the audit note)
 - The demo video: `DEMO.md` (link, file name and SHA-256; the video file is not in git)
 
@@ -21,16 +21,20 @@ npm run eval
 npm run serve
 ```
 
-Then http://localhost:8080/, **Try the demo**. The record of a clean-clone run is in `STRANGER-RUN.md`.
+Then http://localhost:8080/app/#/home?e2e=1 (local test mode: a synthetic user and the seeded Replay model), or sign in with Google. The record of a clean-clone run is in `STRANGER-RUN.md`.
 
 ## What a user gets
 
-| Page | What it does |
+Updated 2026-12-21 for the five tabs (C12) and what followed. The earlier table described the app before C12.
+
+| Where | What it does |
 |---|---|
-| Home | Progress through the four steps; counts of jobs by status |
-| Master resume | Upload (PDF, Word, text) or paste; review every field; warnings for anything not in the upload; Confirm |
-| Find and tailor | Criteria (titles, words to rule out, location, how recent, years, boards, minimum shared skills) and run limits; Run with a live step log and the stop reason; past runs with their policy log |
-| Jobs | Filter by To review, Approved, Check failed, Refused, Deferred, Skipped |
-| Job page | The resume, where each line came from, the job text, the raw model output; Approve, Refuse, Defer; Download PDF and Autofill only while the approval holds |
-| Extension side panel | Autofill: each approved resume handed off, with what Fill will enter, View resume, Open form, and Draft answers, and Fill this tab (any https application form; never submits), then a report of what it filled and left. The app's Profile page holds the answers a resume cannot. Below that, how Proxa reaches Claude |
-| Settings | Claude or the Replay model; seeded fabrication switch; banned words; forget seen jobs; theme; sign out; delete all data |
+| Home | What needs the user next, and counts by stage |
+| Jobs | One search of public boards, then filters that act at once: date, location, remote, experience, sponsorship, agency and defense (C14); each job ranked by skills shared with the master |
+| Agent | A session per job: the model writes a resume from master facts only, C1 checks it, at most one repair, every step logged with the exact prompt and answer; a chat for follow-up questions |
+| Job page | The resume, where each line came from, the job text; Approve, Refuse or Defer (G3); Download PDF and Apply with autofill only while the approval holds |
+| Tracker | Each approved application's stage, moved only by the user (C9) |
+| Profile | Master resume, the answers forms ask for, Models (default and backup, Sign in with Claude or ChatGPT, the connector download), Settings |
+| Extension side panel | The job on the current tab, Autofill (Fill, Draft answers, never submits), the account and models from the app |
+| Proxa Connector | `ProxaConnector.exe`: installs itself with one double-click, keeps itself up to date with signed releases (C15, C17) |
+| Chrome Web Store | Item `dkpfkjfckbebjflkdfmoidmlgdgbhpeg`, submitted for review 2026-12-21; not yet public |

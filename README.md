@@ -129,6 +129,25 @@ nothing. **Download CSV** exports the list.
 | `npm run eval:live` | The frozen prompt on the 11 held-out postings through your Claude Code; raw outputs to `evidence/raw/` |
 | `node controlled-failure/trigger.js --mode seeded` (or `--mode live`) | The controlled failure, see `controlled-failure/PREDICTION.md` |
 
+## The packet
+
+| Document | What it holds |
+|---|---|
+| [packet/01-brief.md](packet/01-brief.md) | The need, owner, people affected, success, what it is not for |
+| [packet/02-data-boundary.md](packet/02-data-boundary.md) | Every kind of data, where it lives, who receives it, how long it is kept |
+| [packet/03-action-surface-map.md](packet/03-action-surface-map.md) | What it can read, write and send, and what enforces each limit |
+| [packet/04-plan.md](packet/04-plan.md) | Steps, dependencies, stop and refusal paths |
+| [packet/05-gates.md](packet/05-gates.md) | The human gates, and contract and tests before code (G0) |
+| [packet/06-premortem.md](packet/06-premortem.md) | Failures predicted before the held-out run |
+| [packet/07-evidence.md](packet/07-evidence.md) | Every run, its command and output, by kind of evidence |
+| [packet/08-artifact.md](packet/08-artifact.md) | The working system and how to run it |
+| [packet/09-audit-note.md](packet/09-audit-note.md) | Predictions, review findings and their dispositions, failed cases, the Gap Account |
+| [packet/10-transfer-reflection.md](packet/10-transfer-reflection.md) | What to hand to an agent, what to keep practicing, and the decision |
+
+Also: [SIGNOFF.md](SIGNOFF.md) (what was and was not checked, the driver's seat, the decision),
+[STRANGER-RUN.md](STRANGER-RUN.md), [DEMO.md](DEMO.md), [FRICTIONAL.md](FRICTIONAL.md), [SOURCES.md](SOURCES.md),
+[controlled-failure/](controlled-failure/PREDICTION.md) and [eval/](eval/README.md).
+
 ## What is where
 
 | Path | What |
